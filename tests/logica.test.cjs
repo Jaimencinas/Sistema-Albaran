@@ -120,3 +120,16 @@ t("bultos sin portes", () => {
     console.error("FALLA: el error de clave debía salir"); process.exitCode = 1
   } catch (e) { assert.equal(e.message, "Clave de acceso incorrecta"); console.log("error general OK") }
 })()
+t("Autos Madrid: dirección en varias líneas y persona de contacto", () => {
+  const e = A.envioDeAlbaran({ docNumber: "AA26-52625", contactName: "AM CARS TRADING 2022 SL. (AUTOS MADRID)",
+    shippingData: "JUAN - 661.674.925.\nCALLE EUCLÍDES Nº 11, 28806\nALCALÁ DE HENARES\n(MADRID).", products: [{ name: "VOLTA SS750DN", units: 1 }] })
+  assert.equal(e.destinatario, "AUTOS MADRID")
+  assert.equal(e.persona, "JUAN")
+  assert.equal(e.direccion, "CALLE EUCLÍDES Nº 11")
+  assert.equal(e.cp, "28806")
+  assert.equal(e.poblacion, "ALCALÁ DE HENARES")
+  assert.equal(e.provincia, "MADRID")
+  assert.equal(e.telefono, "661674925")
+  assert.equal(A.referencia(e), "AUTOS MADRID 52625")
+  assert.equal(A.nombreCliente("FLEXICAR INTERNACIONAL SL."), "FLEXICAR INTERNACIONAL")
+})

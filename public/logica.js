@@ -112,7 +112,15 @@
     var m1 = lcp.match(/^(.*?),\s*(\d{5})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "CALLE X, 08203 SABADELL (BARCELONA)"
     var m2 = lcp.match(/^(.*?),\s*(.*?)\s+(\d{5})$/); // "Onda, Castellon 12200"
     var m3 = lcp.match(/^(\d{5})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "08203 SABADELL (BARCELONA)"
-    if (m1) {
+    var m0 = lcp.match(/^(.*?),?\s*(\d{5})$/); // "CALLE EUCLÍDES Nº 11, 28806" + población y (provincia) en las líneas siguientes
+    var sig = utiles.slice(idx + 1).map(sinPuntoFinal);
+    if (m0 && m0[1] && sig.length && !/^\(/.test(sig[0])) {
+      r.direccion = utiles.slice(1, idx).concat([m0[1]]).join(", ");
+      r.cp = m0[2];
+      var mp = sig[0].match(/^([^(]+?)\s*(?:\(([^)]*)\))?$/);
+      r.poblacion = mp ? mp[1] : sig[0];
+      r.provincia = (mp && mp[2]) || (sig[1] ? sig[1].replace(/[()]/g, "") : "");
+    } else if (m1) {
       r.direccion = m1[1]; r.cp = m1[2]; r.poblacion = m1[3]; r.provincia = m1[4] || "";
       if (idx > 1) r.direccion = utiles.slice(1, idx).concat([m1[1]]).join(", ");
     } else if (m2) {
@@ -149,13 +157,29 @@
     function p(x) { return (x < 10 ? "0" : "") + x; }
     return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear();
   }
+  var MARKETPLACE = /AMAZON|LEROY|MANO\s*A?\s*MANO|WORTEN|TEMU|ALIEXPRESS|TIENDA\s*WEB|WEB\s*VOLTA|GRUPO\s*ANDR/i;
+  // "AM CARS TRADING 2022 SL. (AUTOS MADRID)" → "AUTOS MADRID"; "FLEXICAR INTERNACIONAL SL." → "FLEXICAR INTERNACIONAL"
+  function nombreCliente(contactName) {
+    var t = limpiar(contactName);
+    var par = t.match(/\(([^)]+)\)\s*\.?$/);
+    if (par) return par[1].trim();
+    return sinPuntoFinal(t.replace(/,?\s*\b(S\.?L\.?U?|S\.?A\.?U?|S\.?C\.?)\.?\s*$/i, ""));
+  }
+  function palabras(t) { return mayus(t).split(/[^A-ZÁÉÍÓÚÑÜ0-9]+/).filter(function (w) { return w.length >= 4; }); }
   function envioDeAlbaran(a) {
     var dir = direccionDeEnvio(a.shippingData);
     if (!dir.nombre) dir.nombre = limpiar(a.contactName);
+    // Cliente empresa (no marketplace) cuya 1ª línea de envío no lleva el nombre de la empresa
+    // ("JUAN - 661..." en AUTOS MADRID): destinatario = empresa, y la persona pasa a contacto.
+    if (a.contactName && !MARKETPLACE.test(a.contactName)) {
+      var comunes = palabras(dir.nombre).filter(function (w) { return palabras(a.contactName).indexOf(w) >= 0; });
+      if (!comunes.length) { dir.contacto = dir.contacto || dir.nombre; dir.nombre = nombreCliente(a.contactName); }
+    }
     return {
       albaranes: [a.docNumber],
       contacto: limpiar(a.contactName),
       destinatario: mayus(dir.nombre),
+      persona: mayus(dir.contacto),
       telefono: dir.telefono,
       direccion: mayus(dir.direccion),
       cp: dir.cp,
@@ -355,7 +379,7 @@
   var API = {
     COLUMNAS: COLUMNAS, FIJOS: FIJOS,
     prefijoAlbaran: prefijoAlbaran, normalizarAlbaran: normalizarAlbaran, parseNumero: parseNumero, separarNumeros: separarNumeros,
-    telefono: telefono, direccionDeEnvio: direccionDeEnvio, bultosDe: bultosDe,
+    telefono: telefono, direccionDeEnvio: direccionDeEnvio, nombreCliente: nombreCliente, bultosDe: bultosDe,
     envioDeAlbaran: envioDeAlbaran, avisosDe: avisosDe, agrupar: agrupar, abreviar: abreviar,
     numeroEnvio: numeroEnvio, referencia: referencia, destinatarioConNumero: destinatarioConNumero,
     filaOntaria: filaOntaria, csv: csv, fechaTexto: fechaTexto,
