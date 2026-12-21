@@ -173,7 +173,10 @@
     // ("JUAN - 661..." en AUTOS MADRID): destinatario = empresa, y la persona pasa a contacto.
     if (a.contactName && !MARKETPLACE.test(a.contactName)) {
       var comunes = palabras(dir.nombre).filter(function (w) { return palabras(a.contactName).indexOf(w) >= 0; });
-      if (!comunes.length) { dir.contacto = dir.contacto || dir.nombre; dir.nombre = nombreCliente(a.contactName); }
+      var plano = function (t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+      var esEtiqueta = (a.tags || []).some(function (tg) { var p = plano(dir.nombre); return p && plano(tg).indexOf(p) >= 0 && p.length > 3 && plano(tg) === p; });
+      var soloPersona = mayus(dir.nombre).split(" ").length === 1; // "JUAN"; "PF GAVÁ" o "FLEXICAR CÁDIZ" son delegaciones
+      if (!comunes.length && !esEtiqueta && soloPersona) { dir.contacto = dir.contacto || dir.nombre; dir.nombre = nombreCliente(a.contactName); }
     }
     return {
       albaranes: [a.docNumber],

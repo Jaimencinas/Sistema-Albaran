@@ -73,6 +73,7 @@ export default async (req: Request) => {
         docNumber: d.docNumber,
         date: d.date,
         contactName: d.contactName,
+        tags: d.tags || [],
         notes: d.notes || "",
         shippingData: d.shippingData || "",
         products: (d.products || []).map((p: any) => ({

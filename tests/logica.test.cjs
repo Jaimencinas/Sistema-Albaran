@@ -133,3 +133,16 @@ t("Autos Madrid: dirección en varias líneas y persona de contacto", () => {
   assert.equal(A.referencia(e), "AUTOS MADRID 52625")
   assert.equal(A.nombreCliente("FLEXICAR INTERNACIONAL SL."), "FLEXICAR INTERNACIONAL")
 })
+t("PF Gavá, Tarragona (3 bultos), Cádiz", () => {
+  const pf = A.envioDeAlbaran({ docNumber: "AA26-52630", contactName: "PETIT FORESTIER ESPAÑA SL", tags: ["pfgava"],
+    shippingData: "PF GAVÁ - 935.561.805.\nPASSEIG DEL FERROCARRIL Nº 370, 08850 GAVÁ (BARCELONA).", products: [{ name: "VOLTA L1100D", units: 1 }] })
+  assert.equal(pf.destinatario, "PF GAVÁ"); assert.equal(pf.cp, "08850"); assert.equal(pf.poblacion, "GAVÁ"); assert.equal(pf.telefono, "935561805")
+  const ta = A.envioDeAlbaran({ docNumber: "AA26-52640", contactName: "FLEXICAR INTERNACIONAL SL.",
+    shippingData: "FLEXICAR TARRAGONA 1 - 877.080.625.\nCARRETERA VALENCIA Nº 192, 43006 TARRAGONA\n(TARRAGONA).",
+    products: [{ name: "VOLTA SG700D", units: 1 }, { name: "VOLTA SG600D", units: 1 }, { name: "VOLTA SS550DN", units: 1 }] })
+  assert.equal(ta.destinatario, "FLEXICAR TARRAGONA 1"); assert.equal(ta.direccion, "CARRETERA VALENCIA Nº 192"); assert.equal(ta.cp, "43006")
+  assert.equal(ta.poblacion, "TARRAGONA"); assert.equal(ta.bultos, 3); assert.equal(A.referencia(ta), "FLEXI TARRAGONA 1 52640")
+  const ca = A.envioDeAlbaran({ docNumber: "AA26-52650", contactName: "FLEXICAR INTERNACIONAL SL.",
+    shippingData: "FLEXICAR CÁDIZ - 722.708.358.\nCALLE GIBRALTAR Nº 13, 11011 CÁDIZ (CÁDIZ).", products: [{ name: "VOLTA SG800D", units: 1 }] })
+  assert.equal(ca.poblacion, "CÁDIZ"); assert.equal(ca.cp, "11011")
+})
