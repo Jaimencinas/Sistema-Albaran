@@ -68,6 +68,11 @@
   .fijos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:14px}
   .fijos-grid label{font:600 12px Oswald,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);display:grid;gap:4px}
   .fijos-grid .ancho{grid-column:1/-1}
+  .rango{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px}
+  .rango-tit{font:600 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.4px;padding-bottom:11px}
+  .rango label{font:600 12px Oswald,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);display:grid;gap:4px}
+  .rango input{width:130px;font:600 16px Oswald,sans-serif}
+  .rango .sub{padding-bottom:11px}
   .oculto{display:none!important}
   .resumen{font-size:14px;color:var(--muted)}
   .resumen b{color:var(--text)}
@@ -91,7 +96,14 @@
 
   <section class="card">
     <h2>1 · Albaranes de Holded</h2>
-    <div class="sub">Escribe un nº por casilla (basta con el número: 52656). También puedes pegar una lista entera en cualquier casilla y se reparte sola.</div>
+    <div class="sub">Escribe un nº por casilla (basta con el número: 52656). También puedes pegar una lista entera, o un rango como <b>52650-52656</b>, en cualquier casilla y se reparte sola.</div>
+    <div class="rango">
+      <span class="rango-tit">Correlativos</span>
+      <label>Desde<input id="rDesde" inputmode="numeric" autocomplete="off" placeholder="52650"></label>
+      <label>Hasta<input id="rHasta" inputmode="numeric" autocomplete="off" placeholder="52656"></label>
+      <button class="btn sec" id="btnRango" type="button">Añadir</button>
+      <span class="sub" id="rInfo"></span>
+    </div>
     <div class="casillas" id="casillas"></div>
     <div class="acciones">
       <button class="btn" id="btnTraer" type="button">Traer de Holded</button>
@@ -206,14 +218,15 @@
   var pref = A.prefijoAlbaran(new Date());
   function nuevaCasilla(valor){
     var d = document.createElement("div"); d.className = "casilla";
-    d.innerHTML = '<input autocomplete="off" spellcheck="false" placeholder="nº de albarán"><span class="marca"></span>';
+    d.innerHTML = '<input autocomplete="off" spellcheck="false" placeholder="52656"><span class="marca"></span>';
     var inp = d.querySelector("input"); inp.value = valor || "";
     inp.addEventListener("paste", function(ev){
       var txt = (ev.clipboardData || window.clipboardData).getData("text");
-      var nums = A.separarNumeros(txt, new Date());
-      if(nums.length > 1){ ev.preventDefault(); repartir(inp, nums); }
+      var nums;
+      try{ nums = A.separarNumeros(txt, new Date()); }catch(e){ ev.preventDefault(); setEstado(esc(e.message), "error"); return; }
+      if(nums.length > 1){ ev.preventDefault(); avisoAnadidos(repartir(inp, nums), nums.length); }
     });
-    inp.addEventListener("blur", function(){ inp.value = A.normalizarAlbaran(inp.value, new Date()); });
+    inp.addEventListener("blur", function(){ expandirCasilla(inp); });
     inp.addEventListener("input", function(){ d.className = "casilla"; d.querySelector(".marca").textContent = ""; d.title = ""; });
     inp.addEventListener("keydown", function(ev){
       if(ev.key === "Enter"){ ev.preventDefault(); var todas = casillas(); var i = todas.indexOf(inp); if(i === todas.length - 1) masCasillas(10); casillas()[i+1].focus(); }
@@ -221,17 +234,50 @@
     $("casillas").appendChild(d);
     return inp;
   }
+  // Si una casilla tiene un rango (52650-52656) o varios números, se reparten en casillas
+  function expandirCasilla(inp){
+    var v = inp.value.trim(); if(!v) return true;
+    try{
+      var nums = A.separarNumeros(v, new Date());
+      if(nums.length > 1){ inp.value = ""; avisoAnadidos(repartir(inp, nums), nums.length); }
+      else inp.value = A.normalizarAlbaran(v, new Date());
+      return true;
+    }catch(e){ setEstado(esc(e.message), "error"); return false; }
+  }
+  function avisoAnadidos(nuevos, total){
+    var rep = total - nuevos;
+    setEstado(nuevos + " albaranes añadidos" + (rep ? " (" + rep + " ya estaban)" : "") + ". Pulsa «Traer de Holded».", "ok");
+  }
   function casillas(){ return Array.prototype.slice.call($("casillas").querySelectorAll("input")); }
   function masCasillas(n){ for(var i=0;i<n;i++) nuevaCasilla(""); }
   function repartir(desde, nums){
-    var todas = casillas(); var i = todas.indexOf(desde);
+    var todas = casillas(); var i = desde ? todas.indexOf(desde) : 0;
+    var ya = {}; todas.forEach(function(x){ if(x !== desde && x.value.trim()) ya[A.normalizarAlbaran(x.value, new Date())] = 1; });
+    nums = nums.filter(function(n){ if(ya[n]) return false; ya[n] = 1; return true; });
     nums.forEach(function(n){
       while(todas[i] && todas[i].value.trim() && todas[i] !== desde) i++;
       if(!todas[i]){ masCasillas(10); todas = casillas(); }
       todas[i].value = n; todas[i].dispatchEvent(new Event("input")); i++;
     });
+    return nums.length;
   }
   masCasillas(10);
+  function infoRango(){
+    var d = $("rDesde").value.trim(), h = $("rHasta").value.trim();
+    if(!d || !h){ $("rInfo").textContent = ""; return; }
+    try{ var r = A.rango(d, h, new Date()); $("rInfo").textContent = r.length + " albaranes: " + r[0] + " … " + r[r.length-1]; }
+    catch(e){ $("rInfo").textContent = e.message; }
+  }
+  $("rDesde").oninput = $("rHasta").oninput = infoRango;
+  $("rHasta").addEventListener("keydown", function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); $("btnRango").click(); } });
+  $("btnRango").onclick = function(){
+    try{
+      var r = A.rango($("rDesde").value, $("rHasta").value, new Date());
+      var vacia = casillas().filter(function(x){ return !x.value.trim(); })[0] || nuevaCasilla("");
+      avisoAnadidos(repartir(vacia, r), r.length);
+      $("rDesde").value = ""; $("rHasta").value = ""; $("rInfo").textContent = "";
+    }catch(e){ setEstado(esc(e.message), "error"); }
+  };
   $("btnMasCasillas").onclick = function(){ masCasillas(10); };
   $("btnVaciar").onclick = function(){
     if(envios.length && !confirm("¿Vaciar las casillas y la tabla de envíos?")) return;
@@ -251,6 +297,8 @@
   var fmtDia = new Intl.DateTimeFormat("es-ES",{ weekday:"short", day:"numeric", month:"short" });
 
   $("btnTraer").onclick = async function(){
+    var okR = true; casillas().forEach(function(inp){ if(/\d{3,}\s*(-|–|\.\.|\s+a\s+)\s*\d/i.test(inp.value) || /[\s,;]/.test(inp.value.trim())) okR = expandirCasilla(inp) && okR; });
+    if(!okR) return;
     var lista = [], vistos = {};
     var malos = [];
     casillas().forEach(function(inp){

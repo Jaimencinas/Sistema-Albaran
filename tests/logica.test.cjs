@@ -146,3 +146,16 @@ t("PF Gavá, Tarragona (3 bultos), Cádiz", () => {
     shippingData: "FLEXICAR CÁDIZ - 722.708.358.\nCALLE GIBRALTAR Nº 13, 11011 CÁDIZ (CÁDIZ).", products: [{ name: "VOLTA SG800D", units: 1 }] })
   assert.equal(ca.poblacion, "CÁDIZ"); assert.equal(ca.cp, "11011")
 })
+t("rangos de correlativos", () => {
+  const f = new Date(2026, 11, 21)
+  const r = ["AA26-52650", "AA26-52651", "AA26-52652", "AA26-52653"]
+  assert.deepEqual(A.separarNumeros("52650-52653", f), r)
+  assert.deepEqual(A.separarNumeros("AA26-52650-52653", f), r)
+  assert.deepEqual(A.separarNumeros("AA26-52650 - AA26-52653", f), r)
+  assert.deepEqual(A.separarNumeros("52650 a 52653", f), r)
+  assert.deepEqual(A.separarNumeros("52650-53", f), r)
+  assert.deepEqual(A.separarNumeros("52625\n52650-52651, 52656", f), ["AA26-52625", "AA26-52650", "AA26-52651", "AA26-52656"])
+  assert.deepEqual(A.separarNumeros("AA26-52656", f), ["AA26-52656"])
+  assert.deepEqual(A.rango("52653", "52650", f), r)
+  assert.throws(() => A.rango("52000", "52400", f))
+})

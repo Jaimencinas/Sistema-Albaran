@@ -51,9 +51,34 @@
     if (!m) return null;
     return { texto: m[0], serie: m[1] + m[2], anio: 2000 + Number(m[2]), n: Number(m[3]) };
   }
+  // Rango de correlativos: desde y hasta (nº de albarán o solo el número) → lista. Máximo 300.
+  function rango(desde, hasta, fecha) {
+    var a = parseNumero(normalizarAlbaran(desde, fecha));
+    var b = /^\s*\d+\s*$/.test(String(hasta)) && String(hasta).trim().length < String(a ? a.n : "").length && a
+      ? { serie: a.serie, n: Number(String(a.n).slice(0, String(a.n).length - String(hasta).trim().length) + String(hasta).trim()) } // 52650-56
+      : parseNumero(normalizarAlbaran(hasta, fecha));
+    if (!a || !b) throw new Error("Escribe el primer y el último número (por ejemplo 52650 y 52656)");
+    if (a.serie !== b.serie) throw new Error("Los dos números tienen que ser de la misma serie (" + a.serie + ")");
+    var lo = Math.min(a.n, b.n), hi = Math.max(a.n, b.n);
+    if (hi - lo >= 300) throw new Error("Como mucho 300 albaranes de una vez");
+    var out = [];
+    for (var n = lo; n <= hi; n++) out.push(a.serie + "-" + n);
+    return out;
+  }
   // Separa un texto pegado (líneas, comas, espacios…) en números de albarán.
+  // Acepta rangos: "52650-52656", "AA26-52650-52656", "52650 a 52656", "AA26-52650 - AA26-52656", "52650-56".
   function separarNumeros(txt, fecha) {
-    return String(txt || "").split(/[\s,;]+/).map(function (x) { return normalizarAlbaran(x, fecha); }).filter(Boolean);
+    var t = String(txt || "").toUpperCase()
+      .replace(/(\d{3,})\s*(?:-|–|\.\.|\bA\b|\bAL\b|\bHASTA\b)\s*(?:([A-Z]{2}\d{2})-)?(\d+)/g, function (m, d, ser, n) { return d + "~" + (ser ? ser + "-" : "") + n; });
+    var out = [];
+    t.split(/[\s,;]+/).forEach(function (x) {
+      if (!x) return;
+      var i = x.indexOf("~");
+      if (i > 0) { out = out.concat(rango(x.slice(0, i), x.slice(i + 1), fecha)); return; }
+      var n = normalizarAlbaran(x, fecha);
+      if (n) out.push(n);
+    });
+    return out;
   }
 
   // ---------- Dirección de envío ----------
@@ -381,7 +406,7 @@
 
   var API = {
     COLUMNAS: COLUMNAS, FIJOS: FIJOS,
-    prefijoAlbaran: prefijoAlbaran, normalizarAlbaran: normalizarAlbaran, parseNumero: parseNumero, separarNumeros: separarNumeros,
+    prefijoAlbaran: prefijoAlbaran, normalizarAlbaran: normalizarAlbaran, parseNumero: parseNumero, separarNumeros: separarNumeros, rango: rango,
     telefono: telefono, direccionDeEnvio: direccionDeEnvio, nombreCliente: nombreCliente, bultosDe: bultosDe,
     envioDeAlbaran: envioDeAlbaran, avisosDe: avisosDe, agrupar: agrupar, abreviar: abreviar,
     numeroEnvio: numeroEnvio, referencia: referencia, destinatarioConNumero: destinatarioConNumero,
