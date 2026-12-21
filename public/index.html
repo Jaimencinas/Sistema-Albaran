@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albaranes → Ontaria · Volta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --brand:#E53935; --brand-h:#EF4640;
+    --bg:#F6F6F6; --card:#FFFFFF; --field:#FFFFFF; --line:#DBDBDB; --muted:#6E6E6E; --text:#121212; --soft:#EDEDED;
+    --ok:#1E8E3E; --warn-bg:#FFF4E5; --warn:#8A4B00;
+  }
+  :root[data-theme="dark"]{
+    --bg:#121212; --card:#1A1A1A; --field:#2B2B2B; --line:#3B3B3B; --muted:#A3A3A3; --text:#F2F2F2; --soft:#2B2B2B;
+    --warn-bg:#3A2A12; --warn:#F5C26B; --ok:#5BD07A;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 16px 64px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:38px;height:38px;border-radius:10px;background:var(--brand);display:grid;place-items:center;color:#fff;font:700 20px/1 Oswald,sans-serif}
+  h1{font:600 26px/1.1 Oswald,"Arial Narrow",sans-serif;letter-spacing:.3px;margin:0;text-transform:uppercase}
+  h2{font:600 20px Oswald,sans-serif;text-transform:uppercase;margin:0 0 4px;letter-spacing:.4px}
+  .sub{color:var(--muted);font-size:13px}
+  .link{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;padding:6px}
+  .link:hover{color:var(--text)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
+  input,select,textarea{width:100%;background:var(--field);color:var(--text);border:2px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--brand)}
+  .casillas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:14px}
+  .casilla{position:relative}
+  .casilla input{font:600 17px Oswald,sans-serif;letter-spacing:.4px;text-transform:uppercase;padding-right:30px}
+  .casilla .marca{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-weight:700;font-size:14px}
+  .casilla.ok input{border-color:#7CB342} .casilla.ok .marca{color:var(--ok)}
+  .casilla.mal input{border-color:var(--brand)} .casilla.mal .marca{color:var(--brand)}
+  .btn{border:0;border-radius:999px;background:var(--brand);color:#fff;font:600 15px Oswald,sans-serif;letter-spacing:.6px;text-transform:uppercase;padding:11px 20px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .btn:hover:not(:disabled){background:var(--brand-h)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn.sec{background:transparent;color:var(--text);border:2px solid var(--line)}
+  .btn.sec:hover:not(:disabled){border-color:var(--brand);background:transparent}
+  .acciones{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+  .estado{margin-top:12px;font-size:14px;color:var(--muted);min-height:20px}
+  .estado.error{color:var(--brand)} .estado.ok{color:var(--ok)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:g .8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .opciones{display:flex;gap:14px 22px;flex-wrap:wrap;align-items:flex-end;margin:14px 0 6px}
+  .opciones label{font:600 12px Oswald,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);display:grid;gap:4px}
+  .opciones .chk{display:flex;align-items:center;gap:8px;font:inherit;text-transform:none;letter-spacing:0;color:var(--text);padding-bottom:10px}
+  .opciones .chk input{width:auto}
+  .numerar{display:flex;gap:6px}
+  .numerar input{width:120px}
+  .tabla-wrap{overflow-x:auto;margin-top:10px}
+  table.env{width:100%;border-collapse:collapse;min-width:1180px}
+  .env th{text-align:left;font:600 12px Oswald,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);padding:6px 4px;border-bottom:2px solid var(--line);white-space:nowrap}
+  .env td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .env input{padding:6px 8px;border-width:1px;border-radius:8px;font-size:13px}
+  .env .w-ref{min-width:180px} .env .w-dest{min-width:160px} .env .w-dir{min-width:200px} .env .w-cp{width:72px} .env .w-pob{min-width:120px} .env .w-tf{width:105px} .env .w-n{width:58px} .env .w-num{width:110px}
+  .env input.falta{border-color:#E5A13A;background:var(--warn-bg)}
+  .alb{font:600 12px Oswald,sans-serif;letter-spacing:.3px;white-space:nowrap;line-height:1.5}
+  .alb small{display:block;color:var(--muted);font:12px -apple-system,Segoe UI,sans-serif;white-space:normal;max-width:120px}
+  .quitar{border:0;background:none;color:var(--muted);cursor:pointer;font-size:18px;padding:4px 6px}
+  .quitar:hover{color:var(--brand)}
+  .aviso{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px}
+  details.fijos summary{cursor:pointer;font:600 16px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.4px}
+  .fijos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:14px}
+  .fijos-grid label{font:600 12px Oswald,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);display:grid;gap:4px}
+  .fijos-grid .ancho{grid-column:1/-1}
+  .oculto{display:none!important}
+  .resumen{font-size:14px;color:var(--muted)}
+  .resumen b{color:var(--text)}
+  dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);padding:22px;max-width:380px;width:calc(100% - 32px)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  dialog h3{margin-top:0;font:600 18px Oswald,sans-serif;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">V</div>
+      <div><h1>Albaranes → Ontaria</h1><div class="sub">Volta Baterías · Carga masiva de envíos</div></div>
+    </div>
+    <div>
+      <button class="link" id="tema" type="button">Modo oscuro</button>
+      <button class="link" id="cambiarClave" type="button">Clave</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>1 · Albaranes de Holded</h2>
+    <div class="sub">Escribe un nº por casilla (basta con el número: 52656). También puedes pegar una lista entera en cualquier casilla y se reparte sola.</div>
+    <div class="casillas" id="casillas"></div>
+    <div class="acciones">
+      <button class="btn" id="btnTraer" type="button">Traer de Holded</button>
+      <button class="btn sec" id="btnMasCasillas" type="button">+ 10 casillas</button>
+      <button class="btn sec" id="btnVaciar" type="button">Vaciar</button>
+    </div>
+    <div class="estado" id="estado"></div>
+  </section>
+
+  <section class="card oculto" id="cardEnvios">
+    <h2>2 · Envíos para Ontaria</h2>
+    <div class="resumen" id="resumen"></div>
+    <div class="opciones">
+      <label>Fecha<input type="date" id="fecha"></label>
+      <span class="chk"><input type="checkbox" id="agrupar" checked> <span>Juntar albaranes que van a la misma dirección</span></span>
+      <label>Numerar por bulto desde
+        <span class="numerar"><input id="numDesde" inputmode="numeric" placeholder="51872"><button class="btn sec" id="btnNumerar" type="button">Numerar</button></span>
+      </label>
+    </div>
+    <div class="sub">Todo se puede corregir antes de descargar. En naranja, los datos que faltan.</div>
+    <div class="tabla-wrap">
+      <table class="env">
+        <thead><tr><th>Albarán</th><th>Nº</th><th>Referencia</th><th>Destinatario</th><th>Dirección</th><th>C.P</th><th>Población</th><th>Teléfono</th><th>Bultos</th><th>Peso</th><th></th></tr></thead>
+        <tbody id="cuerpo"></tbody>
+      </table>
+    </div>
+    <div class="aviso oculto" id="avisos"></div>
+    <div class="acciones">
+      <button class="btn" id="btnExcel" type="button">Descargar Excel (plantilla Ontaria)</button>
+      <button class="btn sec" id="btnCsv" type="button">Descargar CSV</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <details class="fijos" id="detFijos">
+      <summary>Valores fijos de cada envío</summary>
+      <div class="sub" style="margin-top:6px">Van igual en todas las filas. Se guardan en este navegador.</div>
+      <div class="fijos-grid" id="fijos"></div>
+      <div class="acciones"><button class="btn sec" id="btnFijosDef" type="button">Volver a los de siempre</button></div>
+    </details>
+  </section>
+</div>
+
+<dialog id="dlgClave">
+  <form method="dialog" id="formClave">
+    <h3>Clave de acceso</h3>
+    <p class="sub">Escribe la clave que te ha dado Jaime. Se guarda en este navegador.</p>
+    <input id="inputClave" type="password" autocomplete="current-password" required>
+    <div class="acciones"><button class="btn" type="submit">Guardar</button></div>
+  </form>
+</dialog>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="logica.js"></script>
+<script>
+(function(){
+  "use strict";
+  var A = window.ALB;
+  var $ = function(id){ return document.getElementById(id); };
+  function leer(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function guardarLS(k,v){ try{ v===null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+  function setEstado(html, tipo){ var el=$("estado"); el.className = "estado" + (tipo ? " " + tipo : ""); el.innerHTML = html; }
+  var claveMem = leer("albaranes_clave");
+
+  // ---------- tema ----------
+  function aplicarTema(t){
+    var oscuro = t ? t==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute("data-theme", oscuro ? "dark" : "light");
+    $("tema").textContent = oscuro ? "Modo claro" : "Modo oscuro";
+  }
+  aplicarTema(leer("albaranes_tema"));
+  $("tema").onclick = function(){ var t = $("tema").textContent === "Modo claro" ? "light" : "dark"; guardarLS("albaranes_tema", t); aplicarTema(t); };
+
+  // ---------- clave / API ----------
+  function pedirClave(){
+    return new Promise(function(res){
+      $("inputClave").value = ""; $("dlgClave").showModal();
+      $("formClave").onsubmit = function(){ claveMem = $("inputClave").value.trim(); guardarLS("albaranes_clave", claveMem); setTimeout(function(){ res(claveMem); }); };
+    });
+  }
+  $("cambiarClave").onclick = pedirClave;
+  async function api(ruta, cuerpo){
+    if(!claveMem) await pedirClave();
+    for(var intento=0; intento<3; intento++){
+      var r, data = null;
+      try{ r = await fetch(ruta, { method:"POST", headers:{ "content-type":"application/json", "x-clave": claveMem || "" }, body: JSON.stringify(cuerpo) }); }
+      catch(e){ if(intento < 2){ await new Promise(function(z){ setTimeout(z, 1500); }); continue; } throw new Error("Sin conexión con el servidor"); }
+      try{ data = await r.json(); }catch(e){}
+      if(r.status === 401 && intento === 0){ await pedirClave(); continue; }
+      if(r.status >= 500 && intento < 2){ await new Promise(function(z){ setTimeout(z, 1500); }); continue; }
+      if(!r.ok) throw new Error((data && data.error) || ("Error " + r.status));
+      return data;
+    }
+    throw new Error("Clave de acceso incorrecta");
+  }
+
+  // ---------- valores fijos ----------
+  var CAMPOS_FIJOS = [["peso","Peso"],["ruta","Ruta"],["codCliente","Cód. cliente"],["servicio","T. servicio"],["reembolso","Reembolso"],["acuse","Acuse"],["alto","Alto"],["ancho","Ancho"],["largo","Largo"],["observaciones","Observaciones","ancho"]];
+  var fijos = Object.assign({}, A.FIJOS);
+  try{ Object.assign(fijos, JSON.parse(leer("albaranes_fijos") || "{}")); }catch(e){}
+  function pintarFijos(){
+    $("fijos").innerHTML = CAMPOS_FIJOS.map(function(c){
+      return '<label class="' + (c[2]||"") + '">' + c[1] + '<input data-fijo="' + c[0] + '" value="' + esc(fijos[c[0]]) + '"></label>';
+    }).join("");
+  }
+  pintarFijos();
+  $("fijos").addEventListener("input", function(ev){
+    var k = ev.target.getAttribute("data-fijo"); if(!k) return;
+    fijos[k] = ev.target.value; guardarLS("albaranes_fijos", JSON.stringify(fijos));
+  });
+  $("btnFijosDef").onclick = function(){ fijos = Object.assign({}, A.FIJOS); guardarLS("albaranes_fijos", null); pintarFijos(); };
+
+  // ---------- casillas ----------
+  var pref = A.prefijoAlbaran(new Date());
+  function nuevaCasilla(valor){
+    var d = document.createElement("div"); d.className = "casilla";
+    d.innerHTML = '<input autocomplete="off" spellcheck="false" placeholder="nº de albarán"><span class="marca"></span>';
+    var inp = d.querySelector("input"); inp.value = valor || "";
+    inp.addEventListener("paste", function(ev){
+      var txt = (ev.clipboardData || window.clipboardData).getData("text");
+      var nums = A.separarNumeros(txt, new Date());
+      if(nums.length > 1){ ev.preventDefault(); repartir(inp, nums); }
+    });
+    inp.addEventListener("blur", function(){ inp.value = A.normalizarAlbaran(inp.value, new Date()); });
+    inp.addEventListener("input", function(){ d.className = "casilla"; d.querySelector(".marca").textContent = ""; d.title = ""; });
+    inp.addEventListener("keydown", function(ev){
+      if(ev.key === "Enter"){ ev.preventDefault(); var todas = casillas(); var i = todas.indexOf(inp); if(i === todas.length - 1) masCasillas(10); casillas()[i+1].focus(); }
+    });
+    $("casillas").appendChild(d);
+    return inp;
+  }
+  function casillas(){ return Array.prototype.slice.call($("casillas").querySelectorAll("input")); }
+  function masCasillas(n){ for(var i=0;i<n;i++) nuevaCasilla(""); }
+  function repartir(desde, nums){
+    var todas = casillas(); var i = todas.indexOf(desde);
+    nums.forEach(function(n){
+      while(todas[i] && todas[i].value.trim() && todas[i] !== desde) i++;
+      if(!todas[i]){ masCasillas(10); todas = casillas(); }
+      todas[i].value = n; todas[i].dispatchEvent(new Event("input")); i++;
+    });
+  }
+  masCasillas(10);
+  $("btnMasCasillas").onclick = function(){ masCasillas(10); };
+  $("btnVaciar").onclick = function(){
+    if(envios.length && !confirm("¿Vaciar las casillas y la tabla de envíos?")) return;
+    $("casillas").innerHTML = ""; masCasillas(10); envios = []; albaranes = {}; $("cardEnvios").classList.add("oculto"); setEstado("");
+  };
+  function marcar(num, ok, titulo){
+    casillas().forEach(function(inp){
+      if(A.normalizarAlbaran(inp.value, new Date()) !== num) return;
+      var d = inp.parentNode; d.className = "casilla " + (ok ? "ok" : "mal"); d.querySelector(".marca").textContent = ok ? "✓" : "✕"; d.title = titulo || "";
+    });
+  }
+
+  // ---------- traer de Holded ----------
+  var albaranes = {};   // nº → albarán de Holded (en el orden de las casillas)
+  var orden = [];
+  var envios = [];
+  var fmtDia = new Intl.DateTimeFormat("es-ES",{ weekday:"short", day:"numeric", month:"short" });
+
+  $("btnTraer").onclick = async function(){
+    var lista = [], vistos = {};
+    var malos = [];
+    casillas().forEach(function(inp){
+      var n = A.normalizarAlbaran(inp.value, new Date()); inp.value = n;
+      if(!n) return;
+      if(!A.parseNumero(n)){ malos.push(n); marcar(n, false, "Formato no válido"); return; }
+      if(!vistos[n]){ vistos[n] = 1; lista.push(n); }
+    });
+    if(malos.length){ setEstado("Revisa: " + esc(malos.join(", ")) + " (formato " + pref + "52656).", "error"); return; }
+    if(!lista.length){ setEstado("Escribe al menos un nº de albarán.", "error"); return; }
+    var faltan = lista.filter(function(n){ return !albaranes[n]; });
+    $("btnTraer").disabled = true;
+    try{
+      if(faltan.length){
+        setEstado('<span class="spin"></span>Buscando ' + faltan.length + ' albaranes en Holded…');
+        var r = await A.localizarAlbaranes(faltan, function(desde, hasta, pend){
+          return api("/api/albaranes-dia", { desde: desde, hasta: hasta, albaranes: pend });
+        }, function(dia, n, hechos, total){
+          setEstado('<span class="spin"></span>Buscando en Holded… albaranes del ' + fmtDia.format(dia) + ' · encontrados ' + (Object.keys(albaranes).length + hechos) + ' de ' + lista.length);
+        });
+        Object.keys(r.encontrados).forEach(function(k){ albaranes[k] = r.encontrados[k]; });
+        Object.keys(r.errores).forEach(function(k){ marcar(k, false, r.errores[k]); });
+      }
+      orden = lista.filter(function(n){ return albaranes[n]; });
+      orden.forEach(function(n){ marcar(n, true, ""); });
+      var noEnc = lista.filter(function(n){ return !albaranes[n]; });
+      construir();
+      var msg = orden.length + " de " + lista.length + " albaranes encontrados.";
+      if(noEnc.length) msg += " No encontrados: " + esc(noEnc.join(", ")) + " (pasa el ratón por la casilla para ver el motivo).";
+      setEstado(msg, noEnc.length ? "error" : "ok");
+    }catch(e){ setEstado(esc(e.message), "error"); }
+    finally{ $("btnTraer").disabled = false; }
+  };
+
+  // ---------- tabla ----------
+  function construir(){
+    var base = orden.map(function(n){ return A.envioDeAlbaran(albaranes[n]); });
+    envios = $("agrupar").checked ? A.agrupar(base) : base;
+    envios.forEach(function(e){ e.refManual = false; e.referencia = A.referencia(e); e.peso = ""; });
+    pintar();
+  }
+  var COLS = [["numero","w-num"],["referencia","w-ref"],["destinatario","w-dest"],["direccion","w-dir"],["cp","w-cp"],["poblacion","w-pob"],["telefono","w-tf"],["bultos","w-n"],["peso","w-n"]];
+  var OBLIG = { destinatario:1, direccion:1, cp:1, poblacion:1, telefono:1, bultos:1 };
+  function pintar(){
+    $("cardEnvios").classList.toggle("oculto", !envios.length);
+    $("cuerpo").innerHTML = envios.map(function(e, i){
+      var prods = e.productos.map(function(p){ return (p.units > 1 ? p.units + "× " : "") + p.name; }).join(", ");
+      return '<tr data-i="' + i + '"><td class="alb">' + e.albaranes.map(esc).join("<br>") + '<small>' + esc(prods) + '</small></td>' +
+        COLS.map(function(c){
+          var v = c[0] === "peso" ? (e.peso || "") : e[c[0]];
+          var ph = c[0] === "peso" ? fijos.peso : (c[0] === "numero" ? "opcional" : "");
+          var falta = OBLIG[c[0]] && !String(v == null ? "" : v).trim();
+          return '<td><input class="' + c[1] + (falta ? " falta" : "") + '" data-c="' + c[0] + '" value="' + esc(v) + '" placeholder="' + esc(ph) + '"></td>';
+        }).join("") +
+        '<td><button class="quitar" title="Quitar este envío" data-quitar="' + i + '">×</button></td></tr>';
+    }).join("");
+    resumen();
+  }
+  function resumen(){
+    var b = envios.reduce(function(s, e){ return s + (Number(e.bultos) || 0); }, 0);
+    var na = envios.reduce(function(s, e){ return s + e.albaranes.length; }, 0);
+    $("resumen").innerHTML = "<b>" + envios.length + "</b> envíos · <b>" + na + "</b> albaranes · <b>" + b + "</b> bultos";
+    var av = [];
+    envios.forEach(function(e){
+      var f = [];
+      if(!String(e.cp||"").match(/^\d{5}$/)) f.push("C.P.");
+      if(!String(e.telefono||"").trim()) f.push("teléfono");
+      if(!String(e.direccion||"").trim()) f.push("dirección");
+      if(!String(e.poblacion||"").trim()) f.push("población");
+      if(f.length) av.push(esc(e.albaranes.join(", ")) + ": falta " + f.join(", "));
+    });
+    $("avisos").classList.toggle("oculto", !av.length);
+    $("avisos").innerHTML = av.join("<br>");
+  }
+  $("cuerpo").addEventListener("input", function(ev){
+    var c = ev.target.getAttribute("data-c"); if(!c) return;
+    var tr = ev.target.closest("tr"); var e = envios[Number(tr.getAttribute("data-i"))];
+    e[c] = ev.target.value;
+    if(c === "referencia") e.refManual = ev.target.value.trim() !== "";
+    if((c === "numero" || c === "destinatario") && !e.refManual){
+      e.referencia = A.referencia(e); tr.querySelector('[data-c="referencia"]').value = e.referencia;
+    }
+    if(OBLIG[c]) ev.target.classList.toggle("falta", !ev.target.value.trim());
+    resumen();
+  });
+  $("cuerpo").addEventListener("click", function(ev){
+    var q = ev.target.getAttribute("data-quitar"); if(q === null) return;
+    var e = envios[Number(q)];
+    e.albaranes.forEach(function(n){ orden = orden.filter(function(x){ return x !== n; }); });
+    envios.splice(Number(q), 1); pintar();
+  });
+  $("agrupar").onchange = function(){
+    if(envios.some(function(e){ return e.editado; }) && !confirm("Se rehace la tabla y se pierden los cambios hechos a mano. ¿Seguir?")){ this.checked = !this.checked; return; }
+    construir();
+  };
+  $("cuerpo").addEventListener("change", function(ev){ var tr = ev.target.closest("tr"); if(tr) envios[Number(tr.getAttribute("data-i"))].editado = true; });
+  $("btnNumerar").onclick = function(){
+    var v = $("numDesde").value.trim();
+    if(!/^\d+$/.test(v)){ alert("Escribe el primer número (por ejemplo 51872)."); return; }
+    A.numerarDesde(envios, Number(v));
+    envios.forEach(function(e){ if(!e.refManual) e.referencia = A.referencia(e); });
+    pintar();
+  };
+
+  // ---------- fecha ----------
+  (function(){ var d = new Date(); $("fecha").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); })();
+  function fechaOntaria(){ var p = $("fecha").value.split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : A.fechaTexto(new Date()); }
+
+  // ---------- descargas ----------
+  function filas(){
+    return envios.map(function(e){
+      var x = Object.assign({}, e);
+      if(!String(x.referencia||"").trim()) x.referencia = A.referencia(e);
+      x.destinatario = String(x.destinatario||"").toUpperCase(); x.direccion = String(x.direccion||"").toUpperCase(); x.poblacion = String(x.poblacion||"").toUpperCase();
+      x.referencia = String(x.referencia).toUpperCase();
+      x.telefono = String(x.telefono||"").replace(/\D/g, "");
+      return A.filaOntaria(x, fijos, fechaOntaria());
+    });
+  }
+  function nombreArchivo(ext){ return "Ontaria " + $("fecha").value + " (" + envios.length + " envios)." + ext; }
+  function comprobar(){
+    if(!envios.length){ alert("No hay envíos."); return false; }
+    var malos = envios.filter(function(e){ return !String(e.cp||"").match(/^\d{5}$/) || !String(e.direccion||"").trim() || !String(e.destinatario||"").trim(); });
+    if(malos.length) return confirm(malos.length + " envío(s) tienen datos sin completar (en naranja). ¿Descargar igualmente?");
+    return true;
+  }
+  function bajar(blob, nombre){
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  $("btnCsv").onclick = function(){
+    if(!comprobar()) return;
+    bajar(new Blob(["\ufeff" + A.csv(filas(), ";")], { type: "text/csv;charset=utf-8" }), nombreArchivo("csv"));
+  };
+  $("btnExcel").onclick = function(){
+    if(!comprobar()) return;
+    var datos = [A.COLUMNAS].concat(filas());
+    var ws = XLSX.utils.aoa_to_sheet(datos);
+    // Todo como texto, igual que la plantilla (C.P. 08203, ruta 04, cliente 00324…)
+    Object.keys(ws).forEach(function(k){ if(k[0] !== "!"){ ws[k].t = "s"; ws[k].v = String(ws[k].v); ws[k].z = "@"; } });
+    ws["!cols"] = A.COLUMNAS.map(function(c){ return { wch: Math.max(8, c.length + 2) }; });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Hoja1");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[]]), "Hoja2");
+    var out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    bajar(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), nombreArchivo("xlsx"));
+  };
+
+  window.addEventListener("beforeunload", function(e){ if(envios.length){ e.preventDefault(); e.returnValue = ""; } });
+  casillas()[0].focus();
+})();
+</script>
+</body>
+</html>

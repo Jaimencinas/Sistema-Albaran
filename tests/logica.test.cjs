@@ -1,0 +1,119 @@
+// node tests/logica.test.cjs
+const assert = require("assert")
+const A = require("../public/logica.js")
+
+let ok = 0
+function t(nombre, fn) {
+  try { fn(); ok++ } catch (e) { console.error("FALLA:", nombre, "\n", e.message); process.exitCode = 1 }
+}
+
+// Datos reales de Holded (18/12/2026)
+const enekuri = {
+  docNumber: "AA26-52656", contactName: "FLEXICAR INTERNACIONAL SL.",
+  shippingData: "FLEXICAR ENEKURI - 944.583.035.\nPOL. IND. FÁTIMA - CARRETERA BILBAO ASUA S/N, 48950 ERANDIO (VIZCAYA).",
+  products: [{ name: "VOLTA SG800D", desc: "Batería VOLTA AGM START-STOP 12V 80Ah 800A EN +Dcha. (315x175x190 mm). (MATRÍCULA: 0919MGY) - FLEXICAR ENEKURI.", units: 1 }],
+}
+const sabadell = {
+  docNumber: "AA26-52657", contactName: "FLEXICAR INTERNACIONAL SL.",
+  shippingData: "FLEXICAR SABADELL 3 - 651.535.459. OVIDIU.\nCALLE DEL BRUC Nº 2, 08203 SABADELL (BARCELONA).",
+  products: [{ name: "VOLTA SG600D", desc: "Batería VOLTA AGM", units: 1 }],
+}
+const burgos = {
+  docNumber: "AA26-52658", contactName: "FLEXICAR INTERNACIONAL SL.",
+  shippingData: "FLEXICAR BURGOS - 622.582.487.\nCALLE VITORIA Nº 289, 09007 BURGOS (BURGOS).",
+  products: [{ name: "VOLTA SS650DN", desc: "Batería VOLTA GOLD EFB", units: 1 }],
+}
+const amazon = {
+  docNumber: "AA26-52670", contactName: "TIENDA AMAZON SELLER",
+  shippingData: "Laura Sanchez Hernandz\nAvenida Serra d'Espada 117b\nOnda, Castellon 12200\nEspaña\nContactar con el comprador:\tLaura\nTeléfono:\t+34655934549",
+  products: [{ name: "VOLTA L700D", desc: "Batería", units: 1 }],
+}
+
+t("número", () => {
+  const f = new Date(2026, 11, 21)
+  assert.equal(A.normalizarAlbaran("52656", f), "AA26-52656")
+  assert.equal(A.normalizarAlbaran("aa26-52656", f), "AA26-52656")
+  assert.equal(A.normalizarAlbaran("AA26-AA26-52656", f), "AA26-52656")
+  assert.deepEqual(A.separarNumeros("AA26-52656\n52657, 52658", f), ["AA26-52656", "AA26-52657", "AA26-52658"])
+})
+
+t("Flexicar Enekuri", () => {
+  const e = A.envioDeAlbaran(enekuri)
+  assert.equal(e.destinatario, "FLEXICAR ENEKURI")
+  assert.equal(e.telefono, "944583035")
+  assert.equal(e.direccion, "POL. IND. FÁTIMA - CARRETERA BILBAO ASUA S/N")
+  assert.equal(e.cp, "48950")
+  assert.equal(e.poblacion, "ERANDIO")
+  assert.equal(e.bultos, 1)
+  assert.equal(A.referencia(e), "FLEXI ENEKURI 52656")
+})
+
+t("Flexicar Sabadell con contacto", () => {
+  const e = A.envioDeAlbaran(sabadell)
+  assert.equal(e.destinatario, "FLEXICAR SABADELL 3")
+  assert.equal(e.telefono, "651535459")
+  assert.equal(e.direccion, "CALLE DEL BRUC Nº 2")
+  assert.equal(e.cp, "08203")
+  assert.equal(e.poblacion, "SABADELL")
+})
+
+t("Amazon", () => {
+  const e = A.envioDeAlbaran(amazon)
+  assert.equal(e.destinatario, "LAURA SANCHEZ HERNANDZ")
+  assert.equal(e.telefono, "655934549")
+  assert.equal(e.direccion, "AVENIDA SERRA D'ESPADA 117B")
+  assert.equal(e.cp, "12200")
+  assert.equal(e.poblacion, "ONDA")
+})
+
+t("agrupar y numerar", () => {
+  const otro = { ...enekuri, docNumber: "AA26-52700" }
+  const g = A.agrupar([enekuri, otro, burgos].map(A.envioDeAlbaran))
+  assert.equal(g.length, 2)
+  assert.equal(g[0].bultos, 2)
+  assert.equal(A.referencia(g[0]), "FLEXI ENEKURI 52656-52700")
+  A.numerarDesde(g, 51874)
+  assert.equal(g[0].numero, "51874-51875")
+  assert.equal(g[1].numero, "51876")
+  assert.equal(A.referencia(g[0]), "FLEXI ENEKURI 51874-51875")
+})
+
+t("fila y CSV", () => {
+  const e = A.envioDeAlbaran(burgos)
+  const f = A.filaOntaria(e, A.FIJOS, "16/12/2026")
+  assert.equal(f.length, A.COLUMNAS.length)
+  assert.deepEqual(f, ["FLEXI BURGOS 52658", "FLEXICAR BURGOS", "CALLE VITORIA Nº 289", "09007", "BURGOS", "1", "1",
+    "IMPORTANTE NO VOLCAR - URGENTE SI AUSENTE LLAMAR POR TELEFONO.", "622582487", "0", "04", "00324", "0068", "16/12/2026", "", "", "", "0"])
+  const c = A.csv([f])
+  assert.ok(c.startsWith("REFERENCIA;DESTINATARIO;DIRECCION;C.P;POBLACION;BULTOS;PESO;"))
+})
+
+t("bultos sin portes", () => {
+  assert.equal(A.bultosDe([{ name: "VOLTA X", units: 2 }, { name: "PORTES", units: 1 }]), 2)
+})
+
+// Búsqueda simulada: días con rangos de números
+;(async () => {
+  const hoy = new Date(2026, 11, 21)
+  const porDia = {} // idx día → números
+  // 18/12 (idx 351): 52437-52668 ; 21/12 (idx 354): 52669-52891 + 52621-52623 (fecha cambiada)
+  const d18 = 351, d21 = 354
+  porDia[d18] = []; for (let n = 52437; n <= 52668; n++) if (n < 52621 || n > 52623) porDia[d18].push(n)
+  porDia[d21] = [52621, 52622, 52623]; for (let n = 52669; n <= 52891; n++) porDia[d21].push(n)
+  for (let i = 300; i < 351; i++) porDia[i] = [51000 + (i - 300) * 28, 51000 + (i - 300) * 28 + 27].flatMap((a, j, arr) => j ? [] : Array.from({ length: 28 }, (_, k) => arr[0] + k))
+  const llamadas = []
+  const buscarDia = async (desde, hasta, pend) => {
+    const d = new Date(desde * 1000)
+    const idx = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(2026, 0, 1)) / 86400000)
+    llamadas.push(idx)
+    const nums = (porDia[idx] || []).map(n => "AA26-" + n)
+    return { numeros: nums, albaranes: nums.filter(x => pend.includes(x)).map(x => ({ docNumber: x })) }
+  }
+  const r = await A.localizarAlbaranes(["AA26-52656", "AA26-52657", "AA26-52622", "AA26-51500", "AA26-99999"], buscarDia, null, hoy)
+  try {
+    assert.ok(r.encontrados["AA26-52656"] && r.encontrados["AA26-52657"] && r.encontrados["AA26-52622"] && r.encontrados["AA26-51500"])
+    assert.ok(r.errores["AA26-99999"])
+    ok++
+  } catch (e) { console.error("FALLA búsqueda", e.message, r); process.exitCode = 1 }
+  console.log(ok + " pruebas OK · consultas búsqueda: " + r.consultas + " (" + llamadas.join(",") + ")")
+})()

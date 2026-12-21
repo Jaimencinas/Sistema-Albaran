@@ -1,0 +1,9 @@
+{
+  "name": "sistema-albaran",
+  "private": true,
+  "description": "Volta Baterías: trae albaranes de Holded y genera la carga masiva de envíos para Ontaria.",
+  "scripts": { "test": "node tests/logica.test.cjs" },
+  "devDependencies": {
+    "@netlify/functions": "^2.8.2"
+  }
+}

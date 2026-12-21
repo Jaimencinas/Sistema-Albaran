@@ -1,0 +1,374 @@
+// Lógica pura (sin pantalla): leer albaranes de Holded y preparar la carga masiva de Ontaria.
+// Se usa en la web y en las pruebas (node tests/logica.test.cjs).
+(function (root) {
+  "use strict";
+
+  // Columnas de la plantilla de Ontaria (PLANTILLA GRAL), en este orden.
+  var COLUMNAS = ["REFERENCIA", "DESTINATARIO", "DIRECCION", "C.P", "POBLACION", "BULTOS", "PESO", "OBSERVACIONES",
+    "TF", "REEMBLSO", "RUTA", "COD CLIENTE", "T.SERVICIO", "FECHA", "ALTO", "ANCHO", "LARGO", "ACUSE"];
+
+  // Valores fijos (se pueden cambiar en "Valores fijos" de la web).
+  var FIJOS = {
+    peso: "1",
+    observaciones: "IMPORTANTE NO VOLCAR - URGENTE SI AUSENTE LLAMAR POR TELEFONO.",
+    reembolso: "0",
+    ruta: "04",
+    codCliente: "00324",
+    servicio: "0068",
+    acuse: "0",
+    alto: "", ancho: "", largo: "",
+  };
+
+  // Abreviaturas para la REFERENCIA (como se hacía a mano: "FLEXI MURCIA 51881").
+  var ABREVIATURAS = [[/^FLEXICAR\s+/i, "FLEXI "], [/^ALQUIBER\s+/i, "ALQUI "]];
+
+  function limpiar(t) {
+    return String(t == null ? "" : t)
+      .replace(/[\u200e\u200f\u00a0]/g, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/\t/g, " ")
+      .trim();
+  }
+  function mayus(t) { return limpiar(t).replace(/\s+/g, " ").toUpperCase(); }
+  function sinPuntoFinal(t) { return String(t || "").replace(/[\s.,;]+$/, "").trim(); }
+
+  // ---------- Número de albarán ----------
+  function prefijoAlbaran(fecha) {
+    return "AA" + String((fecha || new Date()).getFullYear()).slice(-2) + "-";
+  }
+  // "52656", "aa26-52656", "AA26-AA26-52656", "AA2652656" → "AA26-52656"
+  function normalizarAlbaran(txt, fecha) {
+    var t = String(txt || "").toUpperCase().replace(/\s+/g, "");
+    if (!t) return "";
+    var m = t.match(/([A-Z]{2})(\d{2})-?(\d{3,})$/);
+    if (m) return m[1] + m[2] + "-" + m[3];
+    var solo = t.replace(/^.*-/, "");
+    if (/^\d{3,}$/.test(solo)) return prefijoAlbaran(fecha) + solo;
+    return t;
+  }
+  function parseNumero(txt) {
+    var m = String(txt || "").toUpperCase().trim().match(/^([A-Z]{2})(\d{2})-(\d+)$/);
+    if (!m) return null;
+    return { texto: m[0], serie: m[1] + m[2], anio: 2000 + Number(m[2]), n: Number(m[3]) };
+  }
+  // Separa un texto pegado (líneas, comas, espacios…) en números de albarán.
+  function separarNumeros(txt, fecha) {
+    return String(txt || "").split(/[\s,;]+/).map(function (x) { return normalizarAlbaran(x, fecha); }).filter(Boolean);
+  }
+
+  // ---------- Dirección de envío ----------
+  var RE_TEL = /(?:\+?34[\s.]?)?([6789](?:[\s.]?\d){8})(?!\d)/;
+  function telefono(t) {
+    var m = String(t || "").match(RE_TEL);
+    return m ? m[1].replace(/\D/g, "") : "";
+  }
+
+  // shippingData de Holded → { nombre, telefono, direccion, cp, poblacion, provincia, contacto }
+  // Formatos vistos:
+  //  Flexicar / empresas: "FLEXICAR SABADELL 3 - 651.535.459. OVIDIU.\nCALLE DEL BRUC Nº 2, 08203 SABADELL (BARCELONA)."
+  //  Amazon:  "Nombre\nCalle 1\nOnda, Castellon 12200\nEspaña\nContactar con el comprador: x\nTeléfono: +34655934549"
+  function direccionDeEnvio(shippingData) {
+    var lineas = limpiar(shippingData).split(/\n/).map(function (s) { return s.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+    var tel = "";
+    var utiles = [];
+    lineas.forEach(function (l) {
+      var mt = l.match(/^tel[ée]fono\s*:?\s*(.*)$/i);
+      if (mt) { if (!tel) tel = telefono(mt[1]); return; }
+      if (/^contactar con el comprador/i.test(l)) return;
+      if (/^(espa[ñn]a|spain)\.?$/i.test(l)) return;
+      utiles.push(l);
+    });
+    var r = { nombre: "", telefono: tel, direccion: "", cp: "", poblacion: "", provincia: "", contacto: "" };
+    if (!utiles.length) return r;
+
+    // 1ª línea: nombre [- teléfono] [contacto]
+    var l0 = utiles[0];
+    var partes = l0.split(/\s+-\s+/);
+    r.nombre = sinPuntoFinal(partes[0]);
+    if (partes.length > 1) {
+      var resto = partes.slice(1).join(" - ");
+      var tr = telefono(resto);
+      if (tr) {
+        if (!r.telefono) r.telefono = tr;
+        var mTel = resto.match(RE_TEL);
+        r.contacto = sinPuntoFinal(resto.slice(mTel.index + mTel[0].length).replace(/^[\s.,;-]+/, ""));
+      } else {
+        r.nombre = sinPuntoFinal(l0);
+      }
+    } else if (telefono(l0) && !r.telefono) {
+      r.telefono = telefono(l0);
+      r.nombre = sinPuntoFinal(l0.replace(RE_TEL, "").replace(/[\s.,;-]+$/, ""));
+    }
+
+    // Línea con el código postal
+    var idx = -1;
+    for (var i = 1; i < utiles.length; i++) { if (/(^|[\s,])\d{5}(?!\d)/.test(utiles[i])) { idx = i; break; } }
+    if (idx === -1) {
+      r.direccion = sinPuntoFinal(utiles.slice(1).join(", "));
+      if (!r.telefono) r.telefono = telefono(utiles.join(" "));
+      return r;
+    }
+    var lcp = sinPuntoFinal(utiles[idx]);
+    var m1 = lcp.match(/^(.*?),\s*(\d{5})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "CALLE X, 08203 SABADELL (BARCELONA)"
+    var m2 = lcp.match(/^(.*?),\s*(.*?)\s+(\d{5})$/); // "Onda, Castellon 12200"
+    var m3 = lcp.match(/^(\d{5})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "08203 SABADELL (BARCELONA)"
+    if (m1) {
+      r.direccion = m1[1]; r.cp = m1[2]; r.poblacion = m1[3]; r.provincia = m1[4] || "";
+      if (idx > 1) r.direccion = utiles.slice(1, idx).concat([m1[1]]).join(", ");
+    } else if (m2) {
+      r.poblacion = m2[1]; r.provincia = m2[2]; r.cp = m2[3];
+      r.direccion = utiles.slice(1, idx).join(", ");
+    } else if (m3) {
+      r.cp = m3[1]; r.poblacion = m3[2]; r.provincia = m3[3] || "";
+      r.direccion = utiles.slice(1, idx).join(", ");
+    } else {
+      var mc = lcp.match(/(\d{5})/);
+      r.cp = mc[1];
+      r.direccion = utiles.slice(1, idx + 1).join(", ");
+    }
+    if (!r.telefono) r.telefono = telefono(utiles.slice(1).join(" "));
+    r.direccion = sinPuntoFinal(r.direccion);
+    return r;
+  }
+
+  // ---------- Bultos ----------
+  var NO_BULTO = /PORTE|ENV[IÍ]O|TRANSPORTE|DESCUENTO|RECARGO|MANO DE OBRA|INSTALACI/i;
+  function bultosDe(products) {
+    var n = 0;
+    (products || []).forEach(function (p) {
+      var txt = (p.name || "") + " " + (p.sku || "");
+      if (NO_BULTO.test(txt) && !/BATER/i.test(p.desc || "")) return;
+      var u = Number(p.units) || 0;
+      if (u > 0) n += u;
+    });
+    return Math.max(1, Math.round(n));
+  }
+
+  // ---------- Albarán → envío ----------
+  function fechaTexto(d) {
+    function p(x) { return (x < 10 ? "0" : "") + x; }
+    return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear();
+  }
+  function envioDeAlbaran(a) {
+    var dir = direccionDeEnvio(a.shippingData);
+    if (!dir.nombre) dir.nombre = limpiar(a.contactName);
+    return {
+      albaranes: [a.docNumber],
+      contacto: limpiar(a.contactName),
+      destinatario: mayus(dir.nombre),
+      telefono: dir.telefono,
+      direccion: mayus(dir.direccion),
+      cp: dir.cp,
+      poblacion: mayus(dir.poblacion),
+      provincia: mayus(dir.provincia),
+      bultos: bultosDe(a.products),
+      numero: "",
+      productos: (a.products || []).map(function (p) { return { name: p.name, units: p.units }; }),
+      avisos: avisosDe(dir),
+    };
+  }
+  function avisosDe(e) {
+    var av = [];
+    if (!e.cp) av.push("Sin código postal");
+    if (!e.telefono) av.push("Sin teléfono");
+    if (!e.direccion) av.push("Sin dirección");
+    return av;
+  }
+
+  // Junta los albaranes que van al mismo sitio (misma dirección y C.P.) en un solo envío.
+  function agrupar(envios) {
+    var out = [];
+    var porClave = {};
+    envios.forEach(function (e) {
+      var k = (e.destinatario + "|" + e.direccion + "|" + e.cp).replace(/\s+/g, " ");
+      if (porClave[k]) {
+        var g = porClave[k];
+        g.albaranes = g.albaranes.concat(e.albaranes);
+        g.bultos += e.bultos;
+        g.productos = g.productos.concat(e.productos);
+        if (!g.telefono) g.telefono = e.telefono;
+      } else {
+        var c = JSON.parse(JSON.stringify(e));
+        porClave[k] = c;
+        out.push(c);
+      }
+    });
+    return out;
+  }
+
+  function abreviar(nombre) {
+    var t = String(nombre || "");
+    for (var i = 0; i < ABREVIATURAS.length; i++) {
+      if (ABREVIATURAS[i][0].test(t)) return t.replace(ABREVIATURAS[i][0], ABREVIATURAS[i][1]);
+    }
+    return t;
+  }
+  // Nº que va detrás del nombre: el que se escriba a mano; si no, los nº de albarán (52656-52657).
+  function numeroEnvio(e) {
+    if (String(e.numero || "").trim()) return String(e.numero).trim();
+    return e.albaranes.map(function (x) { var p = parseNumero(x); return p ? String(p.n) : x; }).join("-");
+  }
+  // Rellena "numero" con un contador por bulto: desde 51872, 2 bultos → "51872-51873".
+  function numerarDesde(envios, inicio) {
+    var n = Number(inicio);
+    if (!isFinite(n) || n <= 0) return envios;
+    envios.forEach(function (e) {
+      var b = Math.max(1, Number(e.bultos) || 1);
+      e.numero = b > 1 ? n + "-" + (n + b - 1) : String(n);
+      n += b;
+    });
+    return envios;
+  }
+
+  function referencia(e) { return mayus(abreviar(e.destinatario) + " " + numeroEnvio(e)); }
+
+  // Una fila de la plantilla de Ontaria por envío.
+  function filaOntaria(e, fijos, fecha) {
+    fijos = fijos || FIJOS;
+    return [
+      e.referencia != null && e.referencia !== "" ? e.referencia : referencia(e),
+      e.destinatario,
+      e.direccion,
+      e.cp,
+      e.poblacion,
+      String(e.bultos),
+      e.peso != null && e.peso !== "" ? String(e.peso) : fijos.peso,
+      e.observaciones != null ? e.observaciones : fijos.observaciones,
+      e.telefono,
+      fijos.reembolso,
+      fijos.ruta,
+      fijos.codCliente,
+      fijos.servicio,
+      fecha || fechaTexto(new Date()),
+      fijos.alto, fijos.ancho, fijos.largo,
+      fijos.acuse,
+    ].map(function (v) { return v == null ? "" : String(v); });
+  }
+
+  function csv(filas, sep) {
+    sep = sep || ";";
+    function c(v) {
+      v = String(v == null ? "" : v).replace(/\r?\n/g, " ");
+      return /["\n;,]/.test(v) || v.indexOf(sep) >= 0 ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }
+    return [COLUMNAS].concat(filas).map(function (f) { return f.map(c).join(sep); }).join("\r\n") + "\r\n";
+  }
+
+  // ---------- Búsqueda en Holded (solo filtra por fechas) ----------
+  // buscarDia(desdeUnix, hastaUnix, pendientes[]) → Promise<{ numeros: [...], albaranes: [...] }>
+  function inicioDia(d) { return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000); }
+
+  async function localizarAlbaranes(lista, buscarDia, avisar, hoy) {
+    hoy = hoy || new Date();
+    var objetivos = [];
+    var vistosNum = {};
+    lista.forEach(function (t) {
+      var o = parseNumero(t);
+      if (!o) throw new Error("«" + t + "» no es un nº de albarán válido (ejemplo: AA26-52656)");
+      if (!vistosNum[o.texto]) { vistosNum[o.texto] = 1; objetivos.push(o); }
+    });
+    var encontrados = {};
+    var errores = {};
+    var dias = {}; // "y-idx" → {min,max} | "vacio"
+    var consultas = 0;
+    var pendientes = function () { return objetivos.filter(function (o) { return !encontrados[o.texto] && !errores[o.texto]; }).map(function (o) { return o.texto; }); };
+
+    async function sondear(y, i) {
+      var key = y + ":" + i;
+      if (dias[key] !== undefined) return dias[key];
+      consultas++;
+      var d = new Date(y, 0, 1 + i);
+      if (avisar) avisar(d, consultas, objetivos.length - pendientes().length, objetivos.length);
+      var desde = inicioDia(d);
+      var r = await buscarDia(desde, desde + 86399, pendientes());
+      (r.albaranes || []).forEach(function (a) { encontrados[String(a.docNumber).toUpperCase()] = a; });
+      var info = { serie: {} };
+      (r.numeros || []).forEach(function (x) {
+        var p = parseNumero(x);
+        if (!p) return;
+        var s = info.serie[p.serie] || (info.serie[p.serie] = { min: Infinity, max: -Infinity });
+        s.min = Math.min(s.min, p.n); s.max = Math.max(s.max, p.n);
+      });
+      dias[key] = info;
+      return info;
+    }
+
+    // De mayor a menor: los más nuevos suelen salir en los primeros días consultados.
+    objetivos.sort(function (a, b) { return b.anio - a.anio || b.n - a.n; });
+    for (var oi = 0; oi < objetivos.length; oi++) {
+      var obj = objetivos[oi];
+      if (encontrados[obj.texto]) continue;
+      try { await localizarUno(obj); } catch (e) { errores[obj.texto] = e.message; }
+      if (consultas > 80) {
+        pendientes().forEach(function (t) { errores[t] = "Búsqueda demasiado larga: revisa el número"; });
+        break;
+      }
+    }
+
+    async function localizarUno(obj) {
+      var y = obj.anio;
+      var DIA0 = new Date(y, 0, 1);
+      var ultimo = y === hoy.getFullYear() ? Math.floor((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - DIA0) / 86400000)
+        : Math.floor((new Date(y, 11, 31) - DIA0) / 86400000);
+      if (ultimo < 0) throw new Error("Es de un año futuro");
+      function rango(i) { var x = dias[y + ":" + i]; return x && x.serie[obj.serie]; }
+      async function mira(i) { await sondear(y, i); return encontrados[obj.texto] ? "ok" : rango(i); }
+
+      var lo = { i: -1, n: 0 };
+      var hi = null;
+      for (var k = ultimo; k >= Math.max(0, ultimo - 10) && !hi; k--) {
+        var r0 = await mira(k);
+        if (r0 === "ok") return;
+        if (r0) {
+          if (r0.max < obj.n) throw new Error("Todavía no existe en Holded (el último es el nº " + r0.max + ")");
+          hi = { i: k, n: r0.min, dentro: r0.min <= obj.n };
+        }
+      }
+      if (!hi) throw new Error("No hay albaranes recientes de la serie " + obj.serie);
+      // Si el número cae dentro de un día ya mirado, puede ser un albarán con fecha cambiada: se repasan vecinos.
+      if (!hi.dentro) {
+        var vueltas = 0;
+        while (vueltas++ < 30 && hi.i - lo.i > 1) {
+          var est = lo.i + Math.round(((obj.n - lo.n) / (hi.n - lo.n)) * (hi.i - lo.i));
+          est = Math.min(hi.i - 1, Math.max(lo.i + 1, est));
+          var g = null;
+          for (var off = 0; off <= hi.i - lo.i; off++) {
+            if (est + off < hi.i && dias[y + ":" + (est + off)] === undefined) { g = est + off; break; }
+            if (est - off > lo.i && dias[y + ":" + (est - off)] === undefined) { g = est - off; break; }
+          }
+          if (g === null) break;
+          var r = await mira(g);
+          if (r === "ok") return;
+          if (!r) continue;
+          if (r.max < obj.n) lo = { i: g, n: r.max };
+          else if (r.min > obj.n) hi = { i: g, n: r.min };
+          else { hi = { i: g, n: r.min, dentro: true }; break; }
+        }
+      }
+      var centro = hi.dentro ? hi.i : lo.i + 1;
+      for (var dd = 0; dd <= 4; dd++) {
+        var cand = [centro + dd, centro - dd, centro + dd + 1, centro - dd - 1];
+        for (var c = 0; c < cand.length; c++) {
+          var ci = cand[c];
+          if (ci < 0 || ci > ultimo) continue;
+          if ((await mira(ci)) === "ok") return;
+        }
+      }
+      throw new Error("No está en Holded. Revisa el número");
+    }
+
+    return { encontrados: encontrados, errores: errores, consultas: consultas };
+  }
+
+  var API = {
+    COLUMNAS: COLUMNAS, FIJOS: FIJOS,
+    prefijoAlbaran: prefijoAlbaran, normalizarAlbaran: normalizarAlbaran, parseNumero: parseNumero, separarNumeros: separarNumeros,
+    telefono: telefono, direccionDeEnvio: direccionDeEnvio, bultosDe: bultosDe,
+    envioDeAlbaran: envioDeAlbaran, avisosDe: avisosDe, agrupar: agrupar, abreviar: abreviar,
+    numeroEnvio: numeroEnvio, numerarDesde: numerarDesde, referencia: referencia,
+    filaOntaria: filaOntaria, csv: csv, fechaTexto: fechaTexto,
+    localizarAlbaranes: localizarAlbaranes,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+  else root.ALB = API;
+})(typeof window !== "undefined" ? window : this);
