@@ -107,14 +107,11 @@
     <div class="opciones">
       <label>Fecha<input type="date" id="fecha"></label>
       <span class="chk"><input type="checkbox" id="agrupar" checked> <span>Juntar albaranes que van a la misma dirección</span></span>
-      <label>Numerar por bulto desde
-        <span class="numerar"><input id="numDesde" inputmode="numeric" placeholder="51872"><button class="btn sec" id="btnNumerar" type="button">Numerar</button></span>
-      </label>
     </div>
     <div class="sub">Todo se puede corregir antes de descargar. En naranja, los datos que faltan.</div>
     <div class="tabla-wrap">
       <table class="env">
-        <thead><tr><th>Albarán</th><th>Nº</th><th>Referencia</th><th>Destinatario</th><th>Dirección</th><th>C.P</th><th>Población</th><th>Teléfono</th><th>Bultos</th><th>Peso</th><th></th></tr></thead>
+        <thead><tr><th>Albarán</th><th>Referencia</th><th>Destinatario</th><th>Dirección</th><th>C.P</th><th>Población</th><th>Teléfono</th><th>Bultos</th><th>Peso</th><th></th></tr></thead>
         <tbody id="cuerpo"></tbody>
       </table>
     </div>
@@ -292,10 +289,10 @@
   function construir(){
     var base = orden.map(function(n){ return A.envioDeAlbaran(albaranes[n]); });
     envios = $("agrupar").checked ? A.agrupar(base) : base;
-    envios.forEach(function(e){ e.refManual = false; e.referencia = A.referencia(e); e.peso = ""; });
+    envios.forEach(function(e){ e.referencia = A.referencia(e); e.destinatario = A.destinatarioConNumero(e); e.peso = ""; });
     pintar();
   }
-  var COLS = [["numero","w-num"],["referencia","w-ref"],["destinatario","w-dest"],["direccion","w-dir"],["cp","w-cp"],["poblacion","w-pob"],["telefono","w-tf"],["bultos","w-n"],["peso","w-n"]];
+  var COLS = [["referencia","w-ref"],["destinatario","w-dest"],["direccion","w-dir"],["cp","w-cp"],["poblacion","w-pob"],["telefono","w-tf"],["bultos","w-n"],["peso","w-n"]];
   var OBLIG = { destinatario:1, direccion:1, cp:1, poblacion:1, telefono:1, bultos:1 };
   function pintar(){
     $("cardEnvios").classList.toggle("oculto", !envios.length);
@@ -304,7 +301,7 @@
       return '<tr data-i="' + i + '"><td class="alb">' + e.albaranes.map(esc).join("<br>") + '<small>' + esc(prods) + '</small></td>' +
         COLS.map(function(c){
           var v = c[0] === "peso" ? (e.peso || "") : e[c[0]];
-          var ph = c[0] === "peso" ? fijos.peso : (c[0] === "numero" ? "opcional" : "");
+          var ph = c[0] === "peso" ? fijos.peso : "";
           var falta = OBLIG[c[0]] && !String(v == null ? "" : v).trim();
           return '<td><input class="' + c[1] + (falta ? " falta" : "") + '" data-c="' + c[0] + '" value="' + esc(v) + '" placeholder="' + esc(ph) + '"></td>';
         }).join("") +
@@ -332,10 +329,6 @@
     var c = ev.target.getAttribute("data-c"); if(!c) return;
     var tr = ev.target.closest("tr"); var e = envios[Number(tr.getAttribute("data-i"))];
     e[c] = ev.target.value;
-    if(c === "referencia") e.refManual = ev.target.value.trim() !== "";
-    if((c === "numero" || c === "destinatario") && !e.refManual){
-      e.referencia = A.referencia(e); tr.querySelector('[data-c="referencia"]').value = e.referencia;
-    }
     if(OBLIG[c]) ev.target.classList.toggle("falta", !ev.target.value.trim());
     resumen();
   });
@@ -350,14 +343,6 @@
     construir();
   };
   $("cuerpo").addEventListener("change", function(ev){ var tr = ev.target.closest("tr"); if(tr) envios[Number(tr.getAttribute("data-i"))].editado = true; });
-  $("btnNumerar").onclick = function(){
-    var v = $("numDesde").value.trim();
-    if(!/^\d+$/.test(v)){ alert("Escribe el primer número (por ejemplo 51872)."); return; }
-    A.numerarDesde(envios, Number(v));
-    envios.forEach(function(e){ if(!e.refManual) e.referencia = A.referencia(e); });
-    pintar();
-  };
-
   // ---------- fecha ----------
   (function(){ var d = new Date(); $("fecha").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); })();
   function fechaOntaria(){ var p = $("fecha").value.split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : A.fechaTexto(new Date()); }
@@ -366,7 +351,6 @@
   function filas(){
     return envios.map(function(e){
       var x = Object.assign({}, e);
-      if(!String(x.referencia||"").trim()) x.referencia = A.referencia(e);
       x.destinatario = String(x.destinatario||"").toUpperCase(); x.direccion = String(x.direccion||"").toUpperCase(); x.poblacion = String(x.poblacion||"").toUpperCase();
       x.referencia = String(x.referencia).toUpperCase();
       x.telefono = String(x.telefono||"").replace(/\D/g, "");

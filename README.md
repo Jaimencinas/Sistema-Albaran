@@ -11,8 +11,8 @@ Web interna para cargar en Ontaria de golpe los envíos que hoy se meten a mano 
 
 | Columna Ontaria | Origen |
 |---|---|
-| REFERENCIA | Destinatario abreviado (FLEXICAR → FLEXI, ALQUIBER → ALQUI) + nº. El nº es el que se escriba en la columna **Nº** (o con **Numerar por bulto desde**, 51872 → 51872-51873 si son 2 bultos); si se deja vacío, los nº de albarán |
-| DESTINATARIO | 1ª línea de la dirección de envío del albarán, sin el teléfono ("FLEXICAR SABADELL 3") |
+| REFERENCIA | Destinatario abreviado (FLEXICAR → FLEXI, ALQUIBER → ALQUI) + nº de albarán sin "AA26-". Si van 2 albaranes en el mismo envío, los dos de menor a mayor: FLEXI BENIDORM 51872-51873 |
+| DESTINATARIO | 1ª línea de la dirección de envío del albarán, sin el teléfono, + los mismos nº: FLEXICAR BENIDORM 51872-51873 |
 | DIRECCION / C.P / POBLACION | Dirección de envío ("CALLE DEL BRUC Nº 2, 08203 SABADELL (BARCELONA)"). También entiende el formato de Amazon ("Onda, Castellon 12200") |
 | TF | Teléfono de la dirección de envío (9 cifras, sin +34 ni puntos) |
 | BULTOS | Unidades de los productos del albarán (sin portes ni servicios); al juntar albaranes, se suman |

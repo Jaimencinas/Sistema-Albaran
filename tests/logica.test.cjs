@@ -66,16 +66,13 @@ t("Amazon", () => {
   assert.equal(e.poblacion, "ONDA")
 })
 
-t("agrupar y numerar", () => {
-  const otro = { ...enekuri, docNumber: "AA26-52700" }
+t("agrupar: nº de albaranes sin AA26-, ordenados", () => {
+  const otro = { ...enekuri, docNumber: "AA26-52600" }
   const g = A.agrupar([enekuri, otro, burgos].map(A.envioDeAlbaran))
   assert.equal(g.length, 2)
   assert.equal(g[0].bultos, 2)
-  assert.equal(A.referencia(g[0]), "FLEXI ENEKURI 52656-52700")
-  A.numerarDesde(g, 51874)
-  assert.equal(g[0].numero, "51874-51875")
-  assert.equal(g[1].numero, "51876")
-  assert.equal(A.referencia(g[0]), "FLEXI ENEKURI 51874-51875")
+  assert.equal(A.referencia(g[0]), "FLEXI ENEKURI 52600-52656")
+  assert.equal(A.destinatarioConNumero(g[0]), "FLEXICAR ENEKURI 52600-52656")
 })
 
 t("fila y CSV", () => {

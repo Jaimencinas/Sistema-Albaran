@@ -162,7 +162,6 @@
       poblacion: mayus(dir.poblacion),
       provincia: mayus(dir.provincia),
       bultos: bultosDe(a.products),
-      numero: "",
       productos: (a.products || []).map(function (p) { return { name: p.name, units: p.units }; }),
       avisos: avisosDe(dir),
     };
@@ -203,24 +202,15 @@
     }
     return t;
   }
-  // Nº que va detrás del nombre: el que se escriba a mano; si no, los nº de albarán (52656-52657).
+  // Nº que va detrás del nombre: los nº de albarán sin "AA26-", de menor a mayor (52656-52659).
   function numeroEnvio(e) {
-    if (String(e.numero || "").trim()) return String(e.numero).trim();
-    return e.albaranes.map(function (x) { var p = parseNumero(x); return p ? String(p.n) : x; }).join("-");
-  }
-  // Rellena "numero" con un contador por bulto: desde 51872, 2 bultos → "51872-51873".
-  function numerarDesde(envios, inicio) {
-    var n = Number(inicio);
-    if (!isFinite(n) || n <= 0) return envios;
-    envios.forEach(function (e) {
-      var b = Math.max(1, Number(e.bultos) || 1);
-      e.numero = b > 1 ? n + "-" + (n + b - 1) : String(n);
-      n += b;
-    });
-    return envios;
+    return e.albaranes.map(function (x) { var p = parseNumero(x); return p ? p.n : x; })
+      .sort(function (a, b) { return a - b; }).join("-");
   }
 
+  // Como en Ontaria: REFERENCIA "FLEXI BENIDORM 51872-51873", DESTINATARIO "FLEXICAR BENIDORM 51872-51873".
   function referencia(e) { return mayus(abreviar(e.destinatario) + " " + numeroEnvio(e)); }
+  function destinatarioConNumero(e) { return mayus(e.destinatario + " " + numeroEnvio(e)); }
 
   // Una fila de la plantilla de Ontaria por envío.
   function filaOntaria(e, fijos, fecha) {
@@ -365,7 +355,7 @@
     prefijoAlbaran: prefijoAlbaran, normalizarAlbaran: normalizarAlbaran, parseNumero: parseNumero, separarNumeros: separarNumeros,
     telefono: telefono, direccionDeEnvio: direccionDeEnvio, bultosDe: bultosDe,
     envioDeAlbaran: envioDeAlbaran, avisosDe: avisosDe, agrupar: agrupar, abreviar: abreviar,
-    numeroEnvio: numeroEnvio, numerarDesde: numerarDesde, referencia: referencia,
+    numeroEnvio: numeroEnvio, referencia: referencia, destinatarioConNumero: destinatarioConNumero,
     filaOntaria: filaOntaria, csv: csv, fechaTexto: fechaTexto,
     localizarAlbaranes: localizarAlbaranes,
   };
