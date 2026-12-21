@@ -281,7 +281,11 @@
       var msg = orden.length + " de " + lista.length + " albaranes encontrados.";
       if(noEnc.length) msg += " No encontrados: " + esc(noEnc.join(", ")) + " (pasa el ratón por la casilla para ver el motivo).";
       setEstado(msg, noEnc.length ? "error" : "ok");
-    }catch(e){ setEstado(esc(e.message), "error"); }
+    }catch(e){
+      var m = e.message || "";
+      if(/clave/i.test(m)) m += ". Pulsa «Clave» (arriba a la derecha) y escríbela de nuevo. Si es correcta, en Netlify falta ACCESS_KEY o volver a publicar (Trigger deploy).";
+      setEstado("No se ha podido consultar Holded: " + esc(m), "error");
+    }
     finally{ $("btnTraer").disabled = false; }
   };
 

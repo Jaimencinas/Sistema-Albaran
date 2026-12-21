@@ -270,7 +270,9 @@
       var d = new Date(y, 0, 1 + i);
       if (avisar) avisar(d, consultas, objetivos.length - pendientes().length, objetivos.length);
       var desde = inicioDia(d);
-      var r = await buscarDia(desde, desde + 86399, pendientes());
+      var r;
+      try { r = await buscarDia(desde, desde + 86399, pendientes()); }
+      catch (e) { var f = new Error(e.message || String(e)); f.general = true; throw f; } // clave, Make, conexión…
       (r.albaranes || []).forEach(function (a) { encontrados[String(a.docNumber).toUpperCase()] = a; });
       var info = { serie: {} };
       (r.numeros || []).forEach(function (x) {
@@ -288,7 +290,7 @@
     for (var oi = 0; oi < objetivos.length; oi++) {
       var obj = objetivos[oi];
       if (encontrados[obj.texto]) continue;
-      try { await localizarUno(obj); } catch (e) { errores[obj.texto] = e.message; }
+      try { await localizarUno(obj); } catch (e) { if (e.general) throw e; errores[obj.texto] = e.message; }
       if (consultas > 80) {
         pendientes().forEach(function (t) { errores[t] = "Búsqueda demasiado larga: revisa el número"; });
         break;

@@ -114,3 +114,9 @@ t("bultos sin portes", () => {
   } catch (e) { console.error("FALLA búsqueda", e.message, r); process.exitCode = 1 }
   console.log(ok + " pruebas OK · consultas búsqueda: " + r.consultas + " (" + llamadas.join(",") + ")")
 })()
+;(async () => {
+  try {
+    await A.localizarAlbaranes(["AA26-52625"], async () => { throw new Error("Clave de acceso incorrecta") }, null, new Date(2026, 11, 21))
+    console.error("FALLA: el error de clave debía salir"); process.exitCode = 1
+  } catch (e) { assert.equal(e.message, "Clave de acceso incorrecta"); console.log("error general OK") }
+})()
