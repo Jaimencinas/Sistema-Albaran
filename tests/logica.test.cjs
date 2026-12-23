@@ -198,3 +198,12 @@ t("teléfonos", () => {
   assert.equal(A.telefono("Teléfono: +34655934549"), "655934549")
   assert.equal(A.telefono("CALLE X Nº 10, 08755 CASTELLBISBAL"), "")
 })
+t("teléfono portugués sin +", () => {
+  assert.equal(A.telefono("351.263.098.582."), "263098582")
+  assert.equal(A.telefono("FLEXICAR ENEKURI - 944.583.035."), "944583035")
+  assert.equal(A.telefono("0034 655 934 549"), "655934549")
+  const loule = A.envioDeAlbaran({ docNumber: "AA26-53159", contactName: "LOXAM PORTUGAL SA (LOXAM-HUNE)",
+    shippingData: "LOXAM-HUNE LOULÉ.\nZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17, 8100-272 LOULÉ - FARO (PORTUGAL).", products: [{ name: "VOLTA HN750D", units: 1 }],
+    ficha: { phone: "351.263.098.582.", mobile: null } })
+  assert.equal(loule.telefono, "263098582"); assert.equal(loule.cp, "8100-272")
+})

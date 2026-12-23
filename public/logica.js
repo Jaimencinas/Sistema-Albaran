@@ -82,10 +82,21 @@
   }
 
   // ---------- Dirección de envío ----------
-  var RE_TEL = /(?:\+?(?:34|351)[\s.]?)?([2-9](?:[\s.]?\d){8})(?!\d)/; // España y Portugal (9 cifras)
+  // Teléfono de 9 cifras (España o Portugal). Quita el prefijo 34 / 351 aunque venga sin "+":
+  // "651.535.459." · "+34655934549" · "351.263.098.582." · "+351 289 415 900"
+  var RE_TEL = /\+?\d(?:[\s.]?\d){8,12}(?![\d])/;
   function telefono(t) {
-    var m = String(t || "").match(RE_TEL);
-    return m ? m[1].replace(/\D/g, "") : "";
+    var re = /\+?\d(?:[\s.]?\d){8,12}(?!\d)/g, m;
+    var txt = String(t || "");
+    while ((m = re.exec(txt))) {
+      if (txt.charAt(m.index + m[0].length) === "-" || txt.charAt(m.index - 1) === "-") continue; // C.P. portugués 4495-258
+      var d = m[0].replace(/\D/g, "");
+      if (d.length === 11 && d.indexOf("34") === 0) d = d.slice(2);
+      else if (d.length === 12 && d.indexOf("351") === 0) d = d.slice(3);
+      else if (d.length === 13 && d.indexOf("0034") === 0) d = d.slice(4);
+      if (d.length === 9 && /^[2-9]/.test(d)) return d;
+    }
+    return "";
   }
 
   // shippingData de Holded → { nombre, telefono, direccion, cp, poblacion, provincia, contacto }

@@ -49,7 +49,7 @@ async function fichaCliente(id: string): Promise<any | null> {
   }
 }
 
-const TEL = /(?:\+?(?:34|351)[\s.]?)?[2-9](?:[\s.]?\d){8}(?!\d)/
+const TEL = /\+?\d(?:[\s.]?\d){8,12}(?!\d)/
 function faltaDato(shipping: string): boolean {
   const t = String(shipping || "")
   return !/(^|[\s,])(\d{5}|\d{4}-\d{3})(?![\d-])/.test(t) || !TEL.test(t)
