@@ -177,11 +177,11 @@ t("23/12: albaranes sin dirección, sin teléfono, Portugal y dos nombres", () =
 
   const porto = A.envioDeAlbaran({ docNumber: "AA26-53157", contactName: "LOXAM PORTUGAL SA (LOXAM-HUNE)", tags: ["loxamhuneporto"],
     shippingData: "LOXAM-HUNE PORTO.\nRÚA DE CALVES Nº 622/A, 4495-258 MONTE REDONDO - PÓVOA DE VARZIM (PORTO).", products: [{ name: "VOLTA HN950D", units: 2 }] })
-  assert.equal(porto.direccion, "RÚA DE CALVES Nº 622/A"); assert.equal(porto.cp, "4495-258"); assert.equal(porto.poblacion, "MONTE REDONDO - PÓVOA DE VARZIM"); assert.equal(porto.bultos, 2)
+  assert.equal(porto.direccion, "RÚA DE CALVES Nº 622/A"); assert.equal(porto.cp, "4495"); assert.equal(porto.portugal, true); assert.equal(porto.poblacion, "MONTE REDONDO - PÓVOA DE VARZIM"); assert.equal(porto.bultos, 2)
 
   const loule = A.envioDeAlbaran({ docNumber: "AA26-53159", contactName: "LOXAM PORTUGAL SA (LOXAM-HUNE)",
     shippingData: "LOXAM-HUNE LOULÉ.\nZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17, 8100-272 LOULÉ - FARO (PORTUGAL).", products: [{ name: "VOLTA HN750D", units: 1 }] })
-  assert.equal(loule.cp, "8100-272"); assert.equal(loule.poblacion, "LOULÉ - FARO"); assert.equal(loule.direccion, "ZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17")
+  assert.equal(loule.cp, "8100"); assert.equal(loule.poblacion, "LOULÉ - FARO"); assert.equal(loule.direccion, "ZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17")
 
   const csv = A.envioDeAlbaran({ docNumber: "AA26-53168", contactName: "CSV MOTOR SL", shippingData: null, products: [{ name: "VOLTA SG600D", units: 1 }, { name: "Porte", units: 1 }],
     ficha: { phone: "954000000", billAddress: { address: "CALLE X Nº 1", city: "SEVILLA", postalCode: "41001", province: "SEVILLA" }, shippingAddresses: [] } })
@@ -205,5 +205,11 @@ t("teléfono portugués sin +", () => {
   const loule = A.envioDeAlbaran({ docNumber: "AA26-53159", contactName: "LOXAM PORTUGAL SA (LOXAM-HUNE)",
     shippingData: "LOXAM-HUNE LOULÉ.\nZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17, 8100-272 LOULÉ - FARO (PORTUGAL).", products: [{ name: "VOLTA HN750D", units: 1 }],
     ficha: { phone: "351.263.098.582.", mobile: null } })
-  assert.equal(loule.telefono, "263098582"); assert.equal(loule.cp, "8100-272")
+  assert.equal(loule.telefono, "263098582"); assert.equal(loule.cp, "8100")
+})
+t("C.P. portugués desde la ficha", () => {
+  const e = A.envioDeAlbaran({ docNumber: "AA26-1", contactName: "LOXAM PORTUGAL SA", shippingData: null, products: [{ name: "X", units: 1 }],
+    ficha: { phone: "351.263.098.582.", billAddress: { address: "PARQUE IND. VALE TRIPEIRO LOTE 6B-6C", postalCode: "2130-111", city: "BENAVENTE" } } })
+  assert.equal(e.cp, "2130"); assert.equal(e.portugal, true)
+  assert.equal(A.envioDeAlbaran({ docNumber: "AA26-2", contactName: "X", shippingData: "FLEXICAR BURGOS - 622.582.487.\nCALLE VITORIA Nº 289, 09007 BURGOS (BURGOS).", products: [] }).portugal, false)
 })

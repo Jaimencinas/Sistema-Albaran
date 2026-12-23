@@ -246,8 +246,12 @@
       var soloPersona = mayus(dir.nombre).split(" ").length === 1; // "JUAN"; "PF GAVÁ" o "FLEXICAR CÁDIZ" son delegaciones
       if (!comunes.length && !esEtiqueta && soloPersona) { dir.contacto = dir.contacto || dir.nombre; dir.nombre = nombreCliente(a.contactName); }
     }
+    // Portugal: C.P. "4495-258" → solo los 4 primeros dígitos ("4495"), como lo pide Ontaria
+    var portugal = /^\d{4}-\d{3}$/.test(dir.cp || "");
+    if (portugal) dir.cp = dir.cp.slice(0, 4);
     return {
       albaranes: [a.docNumber],
+      portugal: portugal,
       contacto: limpiar(a.contactName),
       destinatario: mayus(dir.nombre),
       persona: mayus(dir.contacto),
