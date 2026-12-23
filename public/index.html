@@ -83,6 +83,10 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="aviso oculto" id="avisoVersion" style="margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <span><b>Hay una versión nueva de la web.</b> Recarga para usarla (se pierde la tabla actual).</span>
+    <button class="btn" id="btnRecargar" type="button">Recargar</button>
+  </div>
   <header>
     <div class="brand">
       <div class="logo">V</div>
@@ -297,6 +301,7 @@
   var fmtDia = new Intl.DateTimeFormat("es-ES",{ weekday:"short", day:"numeric", month:"short" });
 
   $("btnTraer").onclick = async function(){
+    if(new Date().toDateString() !== diaCarga){ ponerHoy(); diaCarga = new Date().toDateString(); revisarVersion(); }
     var okR = true; casillas().forEach(function(inp){ if(/\d{3,}\s*(-|–|\.\.|\s+a\s+)\s*\d/i.test(inp.value) || /[\s,;]/.test(inp.value.trim())) okR = expandirCasilla(inp) && okR; });
     if(!okR) return;
     var lista = [], vistos = {};
@@ -398,6 +403,7 @@
   };
   $("cuerpo").addEventListener("change", function(ev){ var tr = ev.target.closest("tr"); if(tr) envios[Number(tr.getAttribute("data-i"))].editado = true; });
   // ---------- fecha ----------
+  function ponerHoy(){ var d = new Date(); $("fecha").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
   (function(){ var d = new Date(); $("fecha").value = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); })();
   function fechaOntaria(){ var p = $("fecha").value.split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : A.fechaTexto(new Date()); }
 
@@ -439,6 +445,22 @@
     var out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
     bajar(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), nombreArchivo("xlsx"));
   };
+
+  // ---------- aviso de versión nueva ----------
+  var firma = null;
+  async function firmaActual(){
+    try{ var r = await fetch("logica.js", { cache: "no-store" }); var t = await r.text(); var h = 0; for(var i=0;i<t.length;i++){ h = (h*31 + t.charCodeAt(i)) | 0; } return h; }catch(e){ return null; }
+  }
+  firmaActual().then(function(f){ firma = f; });
+  async function revisarVersion(){
+    var f = await firmaActual();
+    if(firma !== null && f !== null && f !== firma) $("avisoVersion").classList.remove("oculto");
+  }
+  setInterval(revisarVersion, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) revisarVersion(); });
+  $("btnRecargar").onclick = function(){ envios = []; location.reload(); };
+  // Si la pestaña lleva abierta desde otro día, la fecha se pone en hoy al traer albaranes
+  var diaCarga = new Date().toDateString();
 
   window.addEventListener("beforeunload", function(e){ if(envios.length){ e.preventDefault(); e.returnValue = ""; } });
   casillas()[0].focus();

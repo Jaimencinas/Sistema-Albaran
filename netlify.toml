@@ -1,3 +1,9 @@
 [build]
   publish = "public"
   functions = "netlify/functions"
+
+# Que el navegador pregunte siempre si hay versión nueva de la web
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-cache"
