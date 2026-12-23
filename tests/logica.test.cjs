@@ -159,3 +159,42 @@ t("rangos de correlativos", () => {
   assert.deepEqual(A.rango("52653", "52650", f), r)
   assert.throws(() => A.rango("52000", "52400", f))
 })
+t("23/12: albaranes sin dirección, sin teléfono, Portugal y dos nombres", () => {
+  const javi = A.envioDeAlbaran({ docNumber: "AA26-53149", contactName: "JAVIER SANTIAGO (TALLER ELECTROMECÁNICO JAVI)", shippingData: null,
+    products: [{ name: "VOLTA SG800D", units: 1 }, { name: "Porte", desc: "Transporte ANTARIA hasta destino 23 kg.", units: 1 }],
+    ficha: { name: "JAVIER SANTIAGO", tradeName: "TALLER ELECTROMECÁNICO JAVI", phone: "625.976.119.", mobile: null,
+      billAddress: { address: "CALLE CERCAS DE VEGA Nº 12", city: "FUENTE DE NAVA", postalCode: "34337", province: "PALENCIA" },
+      shippingAddresses: [{ address: "CALLE CERCAS DE VEGA Nº 12", city: "FUENTE DE NAVA", postalCode: "34337", province: "PALENCIA" }] } })
+  assert.equal(javi.destinatario, "TALLER ELECTROMECÁNICO JAVI"); assert.equal(javi.direccion, "CALLE CERCAS DE VEGA Nº 12")
+  assert.equal(javi.cp, "34337"); assert.equal(javi.poblacion, "FUENTE DE NAVA"); assert.equal(javi.telefono, "625976119"); assert.equal(javi.bultos, 1)
+  assert.deepEqual(javi.deFicha, ["dirección", "teléfono"])
+
+  const cast = A.envioDeAlbaran({ docNumber: "AA26-53155", contactName: "LOXAM ALQUILER DE MAQUINARIA SL.", tags: ["loxamhunecastellbisbal"],
+    shippingData: "LOXAM-HUNE CASTELLBISBAL.\nCALLE ZINC Nº 10 - PI AQUIBERIA, 08755 CASTELLBISBAL (BARCELONA).", products: [{ name: "VOLTA HN1100D", units: 1 }],
+    ficha: { phone: "93 123 45 67" } })
+  assert.equal(cast.destinatario, "LOXAM-HUNE CASTELLBISBAL"); assert.equal(cast.direccion, "CALLE ZINC Nº 10 - PI AQUIBERIA"); assert.equal(cast.cp, "08755")
+  assert.equal(cast.telefono, "931234567"); assert.deepEqual(cast.deFicha, ["teléfono"])
+
+  const porto = A.envioDeAlbaran({ docNumber: "AA26-53157", contactName: "LOXAM PORTUGAL SA (LOXAM-HUNE)", tags: ["loxamhuneporto"],
+    shippingData: "LOXAM-HUNE PORTO.\nRÚA DE CALVES Nº 622/A, 4495-258 MONTE REDONDO - PÓVOA DE VARZIM (PORTO).", products: [{ name: "VOLTA HN950D", units: 2 }] })
+  assert.equal(porto.direccion, "RÚA DE CALVES Nº 622/A"); assert.equal(porto.cp, "4495-258"); assert.equal(porto.poblacion, "MONTE REDONDO - PÓVOA DE VARZIM"); assert.equal(porto.bultos, 2)
+
+  const loule = A.envioDeAlbaran({ docNumber: "AA26-53159", contactName: "LOXAM PORTUGAL SA (LOXAM-HUNE)",
+    shippingData: "LOXAM-HUNE LOULÉ.\nZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17, 8100-272 LOULÉ - FARO (PORTUGAL).", products: [{ name: "VOLTA HN750D", units: 1 }] })
+  assert.equal(loule.cp, "8100-272"); assert.equal(loule.poblacion, "LOULÉ - FARO"); assert.equal(loule.direccion, "ZONA INDUSTRIAL DE LOULÉ ÁREA B LOTE 17")
+
+  const csv = A.envioDeAlbaran({ docNumber: "AA26-53168", contactName: "CSV MOTOR SL", shippingData: null, products: [{ name: "VOLTA SG600D", units: 1 }, { name: "Porte", units: 1 }],
+    ficha: { phone: "954000000", billAddress: { address: "CALLE X Nº 1", city: "SEVILLA", postalCode: "41001", province: "SEVILLA" }, shippingAddresses: [] } })
+  assert.equal(csv.destinatario, "CSV MOTOR"); assert.equal(csv.cp, "41001"); assert.equal(csv.poblacion, "SEVILLA")
+
+  const adrian = A.envioDeAlbaran({ docNumber: "AA26-53171", contactName: "TIENDA ALMACÉN ALCALÁ",
+    shippingData: "ADRIÁN MAZO - 689.812.146.\nFLEXICAR LOGROÑO - 927.880.161.\nAVENIDA MENDAVIA Nº 18 - POLÍGONO CANTABRIA, 26009 LOGROÑO (LA RIOJA).", products: [{ name: "VOLTA L750D", units: 1 }] })
+  assert.equal(adrian.destinatario, "FLEXICAR LOGROÑO"); assert.equal(adrian.persona, "ADRIÁN MAZO"); assert.equal(adrian.telefono, "689812146")
+  assert.equal(adrian.direccion, "AVENIDA MENDAVIA Nº 18 - POLÍGONO CANTABRIA"); assert.equal(adrian.cp, "26009"); assert.equal(adrian.poblacion, "LOGROÑO")
+  assert.equal(A.referencia(adrian), "FLEXI LOGROÑO 53171")
+})
+t("teléfonos", () => {
+  assert.equal(A.telefono("+351 289 415 900"), "289415900")
+  assert.equal(A.telefono("Teléfono: +34655934549"), "655934549")
+  assert.equal(A.telefono("CALLE X Nº 10, 08755 CASTELLBISBAL"), "")
+})

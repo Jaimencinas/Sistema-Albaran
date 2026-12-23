@@ -17,6 +17,44 @@ const json = (data: unknown, status = 200) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   })
 
+// Ficha del cliente en Holded (dirección fiscal / de envío y teléfono), para albaranes sin dirección o sin teléfono
+async function fichaCliente(id: string): Promise<any | null> {
+  if (!/^[0-9a-f]{24}$/.test(id || "")) return null
+  try {
+    const holdedKey = Netlify.env.get("HOLDED_API_KEY")
+    let r: Response
+    if (holdedKey) {
+      r = await fetch(`https://api.holded.com/api/invoicing/v1/contacts/${id}`, { headers: { key: holdedKey, accept: "application/json" } })
+    } else {
+      r = await fetch(Netlify.env.get("MAKE_WEBHOOK_URL") || "", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clave: Netlify.env.get("MAKE_CLAVE"), accion: "contacto", id }),
+      })
+    }
+    if (!r.ok) return null
+    const c = JSON.parse(await r.text())
+    if (!c || typeof c !== "object") return null
+    const dir = (x: any) => (x ? { address: x.address, city: x.city, postalCode: x.postalCode, province: x.province, country: x.country } : null)
+    return {
+      name: c.name,
+      tradeName: c.tradeName,
+      phone: c.phone,
+      mobile: c.mobile,
+      billAddress: dir(c.billAddress),
+      shippingAddresses: (c.shippingAddresses || []).map(dir),
+    }
+  } catch {
+    return null
+  }
+}
+
+const TEL = /(?:\+?(?:34|351)[\s.]?)?[2-9](?:[\s.]?\d){8}(?!\d)/
+function faltaDato(shipping: string): boolean {
+  const t = String(shipping || "")
+  return !/(^|[\s,])(\d{5}|\d{4}-\d{3})(?![\d-])/.test(t) || !TEL.test(t)
+}
+
 async function albaranesDelDia(desde: number, hasta: number): Promise<any[]> {
   const holdedKey = Netlify.env.get("HOLDED_API_KEY")
   if (holdedKey) {
@@ -72,6 +110,7 @@ export default async (req: Request) => {
       .map((d) => ({
         docNumber: d.docNumber,
         date: d.date,
+        contact: d.contact,
         contactName: d.contactName,
         tags: d.tags || [],
         notes: d.notes || "",
@@ -84,6 +123,11 @@ export default async (req: Request) => {
           weight: p.weight,
         })),
       }))
+    // Fichas de cliente para los que no traen dirección o teléfono (una consulta por cliente)
+    const ids = [...new Set(albaranes.filter((a) => faltaDato(a.shippingData)).map((a) => a.contact).filter(Boolean))]
+    const fichas: Record<string, any> = {}
+    await Promise.all(ids.slice(0, 15).map(async (id) => { fichas[id] = await fichaCliente(id) }))
+    albaranes.forEach((a: any) => { if (fichas[a.contact]) a.ficha = fichas[a.contact] })
     return json({ numeros, albaranes })
   } catch (e: any) {
     return json({ error: e?.message || "Error consultando Holded" }, 502)

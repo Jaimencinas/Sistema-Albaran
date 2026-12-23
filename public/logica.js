@@ -82,7 +82,7 @@
   }
 
   // ---------- Dirección de envío ----------
-  var RE_TEL = /(?:\+?34[\s.]?)?([6789](?:[\s.]?\d){8})(?!\d)/;
+  var RE_TEL = /(?:\+?(?:34|351)[\s.]?)?([2-9](?:[\s.]?\d){8})(?!\d)/; // España y Portugal (9 cifras)
   function telefono(t) {
     var m = String(t || "").match(RE_TEL);
     return m ? m[1].replace(/\D/g, "") : "";
@@ -125,19 +125,35 @@
       r.nombre = sinPuntoFinal(l0.replace(RE_TEL, "").replace(/[\s.,;-]+$/, ""));
     }
 
+    // Más líneas "NOMBRE - TELÉFONO" antes de la dirección ("ADRIÁN MAZO - 689…" + "FLEXICAR LOGROÑO - 927…"):
+    // destinatario = la última (la empresa/delegación), contacto = la primera, teléfono = el móvil si lo hay.
+    var nombres = [{ nombre: r.nombre, tel: r.telefono }];
+    while (utiles.length > 2) {
+      var mx = utiles[1].match(/^(.+?)\s+-\s+(.*)$/);
+      if (!mx || !telefono(mx[2]) || /(^|[\s,])(\d{5}|\d{4}-\d{3})(?![\d-])/.test(utiles[1])) break;
+      nombres.push({ nombre: sinPuntoFinal(mx[1]), tel: telefono(mx[2]) });
+      utiles.splice(1, 1);
+    }
+    if (nombres.length > 1) {
+      r.contacto = nombres[0].nombre;
+      r.nombre = nombres[nombres.length - 1].nombre;
+      var movil = nombres.filter(function (x) { return /^[67]/.test(x.tel); })[0];
+      r.telefono = (movil || nombres[0]).tel || r.telefono;
+    }
+
     // Línea con el código postal
     var idx = -1;
-    for (var i = 1; i < utiles.length; i++) { if (/(^|[\s,])\d{5}(?!\d)/.test(utiles[i])) { idx = i; break; } }
+    for (var i = 1; i < utiles.length; i++) { if (/(^|[\s,])(\d{5}|\d{4}-\d{3})(?![\d-])/.test(utiles[i])) { idx = i; break; } }
     if (idx === -1) {
       r.direccion = sinPuntoFinal(utiles.slice(1).join(", "));
       if (!r.telefono) r.telefono = telefono(utiles.join(" "));
       return r;
     }
     var lcp = sinPuntoFinal(utiles[idx]);
-    var m1 = lcp.match(/^(.*?),\s*(\d{5})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "CALLE X, 08203 SABADELL (BARCELONA)"
-    var m2 = lcp.match(/^(.*?),\s*(.*?)\s+(\d{5})$/); // "Onda, Castellon 12200"
-    var m3 = lcp.match(/^(\d{5})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "08203 SABADELL (BARCELONA)"
-    var m0 = lcp.match(/^(.*?),?\s*(\d{5})$/); // "CALLE EUCLÍDES Nº 11, 28806" + población y (provincia) en las líneas siguientes
+    var m1 = lcp.match(/^(.*?),\s*(\d{5}|\d{4}-\d{3})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "CALLE X, 08203 SABADELL (BARCELONA)"
+    var m2 = lcp.match(/^(.*?),\s*(.*?)\s+(\d{5}|\d{4}-\d{3})$/); // "Onda, Castellon 12200"
+    var m3 = lcp.match(/^(\d{5}|\d{4}-\d{3})\s+([^(]+?)\s*(?:\(([^)]*)\))?$/); // "08203 SABADELL (BARCELONA)"
+    var m0 = lcp.match(/^(.*?),?\s*(\d{5}|\d{4}-\d{3})$/); // "CALLE EUCLÍDES Nº 11, 28806" + población y (provincia) en las líneas siguientes
     var sig = utiles.slice(idx + 1).map(sinPuntoFinal);
     if (m0 && m0[1] && sig.length && !/^\(/.test(sig[0])) {
       r.direccion = utiles.slice(1, idx).concat([m0[1]]).join(", ");
@@ -155,7 +171,7 @@
       r.cp = m3[1]; r.poblacion = m3[2]; r.provincia = m3[3] || "";
       r.direccion = utiles.slice(1, idx).join(", ");
     } else {
-      var mc = lcp.match(/(\d{5})/);
+      var mc = lcp.match(/(\d{5}|\d{4}-\d{3})/);
       r.cp = mc[1];
       r.direccion = utiles.slice(1, idx + 1).join(", ");
     }
@@ -191,9 +207,25 @@
     return sinPuntoFinal(t.replace(/,?\s*\b(S\.?L\.?U?|S\.?A\.?U?|S\.?C\.?)\.?\s*$/i, ""));
   }
   function palabras(t) { return mayus(t).split(/[^A-ZÁÉÍÓÚÑÜ0-9]+/).filter(function (w) { return w.length >= 4; }); }
+  // Dirección de la ficha del cliente en Holded (cuando el albarán no trae dirección de envío)
+  function direccionDeFicha(f) {
+    if (!f) return null;
+    var cand = (f.shippingAddresses || []).filter(function (x) { return x && x.postalCode && x.address; });
+    var d = cand.length === 1 ? cand[0] : (f.billAddress && f.billAddress.postalCode ? f.billAddress : cand[0]);
+    if (!d) return null;
+    return { direccion: sinPuntoFinal(limpiar(d.address)), cp: limpiar(d.postalCode), poblacion: sinPuntoFinal(limpiar(d.city)), provincia: limpiar(d.province) };
+  }
+  function telefonoDeFicha(f) { return f ? (telefono(f.mobile) || telefono(f.phone)) : ""; }
+
   function envioDeAlbaran(a) {
     var dir = direccionDeEnvio(a.shippingData);
-    if (!dir.nombre) dir.nombre = limpiar(a.contactName);
+    var origen = [];
+    if (!dir.cp || !dir.direccion) {
+      var fd = direccionDeFicha(a.ficha);
+      if (fd) { dir.direccion = fd.direccion; dir.cp = fd.cp; dir.poblacion = fd.poblacion; dir.provincia = fd.provincia; origen.push("dirección"); }
+    }
+    if (!dir.telefono && telefonoDeFicha(a.ficha)) { dir.telefono = telefonoDeFicha(a.ficha); origen.push("teléfono"); }
+    if (!dir.nombre) dir.nombre = nombreCliente(a.contactName) || limpiar(a.contactName);
     // Cliente empresa (no marketplace) cuya 1ª línea de envío no lleva el nombre de la empresa
     // ("JUAN - 661..." en AUTOS MADRID): destinatario = empresa, y la persona pasa a contacto.
     if (a.contactName && !MARKETPLACE.test(a.contactName)) {
@@ -216,6 +248,7 @@
       bultos: bultosDe(a.products),
       productos: (a.products || []).map(function (p) { return { name: p.name, units: p.units }; }),
       avisos: avisosDe(dir),
+      deFicha: origen, // datos sacados de la ficha del cliente y no del albarán
     };
   }
   function avisosDe(e) {
@@ -407,7 +440,7 @@
   var API = {
     COLUMNAS: COLUMNAS, FIJOS: FIJOS,
     prefijoAlbaran: prefijoAlbaran, normalizarAlbaran: normalizarAlbaran, parseNumero: parseNumero, separarNumeros: separarNumeros, rango: rango,
-    telefono: telefono, direccionDeEnvio: direccionDeEnvio, nombreCliente: nombreCliente, bultosDe: bultosDe,
+    telefono: telefono, direccionDeEnvio: direccionDeEnvio, nombreCliente: nombreCliente, direccionDeFicha: direccionDeFicha, bultosDe: bultosDe,
     envioDeAlbaran: envioDeAlbaran, avisosDe: avisosDe, agrupar: agrupar, abreviar: abreviar,
     numeroEnvio: numeroEnvio, referencia: referencia, destinatarioConNumero: destinatarioConNumero,
     filaOntaria: filaOntaria, csv: csv, fechaTexto: fechaTexto,

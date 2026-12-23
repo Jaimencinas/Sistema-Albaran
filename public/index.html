@@ -368,11 +368,13 @@
     var av = [];
     envios.forEach(function(e){
       var f = [];
-      if(!String(e.cp||"").match(/^\d{5}$/)) f.push("C.P.");
+      if(!String(e.cp||"").match(/^(\d{5}|\d{4}-\d{3})$/)) f.push("C.P.");
       if(!String(e.telefono||"").trim()) f.push("teléfono");
       if(!String(e.direccion||"").trim()) f.push("dirección");
       if(!String(e.poblacion||"").trim()) f.push("población");
       if(f.length) av.push(esc(e.albaranes.join(", ")) + ": falta " + f.join(", "));
+      if(e.deFicha && e.deFicha.length) av.push(esc(e.albaranes.join(", ")) + ": el albarán no trae " + e.deFicha.join(" ni ") + "; se ha cogido de la ficha del cliente en Holded. Revísalo.");
+      if(/^\d{4}-\d{3}$/.test(String(e.cp||""))) av.push(esc(e.albaranes.join(", ")) + ": envío a Portugal (C.P. " + esc(e.cp) + ").");
     });
     $("avisos").classList.toggle("oculto", !av.length);
     $("avisos").innerHTML = av.join("<br>");
@@ -412,7 +414,7 @@
   function nombreArchivo(ext){ return "Ontaria " + $("fecha").value + " (" + envios.length + " envios)." + ext; }
   function comprobar(){
     if(!envios.length){ alert("No hay envíos."); return false; }
-    var malos = envios.filter(function(e){ return !String(e.cp||"").match(/^\d{5}$/) || !String(e.direccion||"").trim() || !String(e.destinatario||"").trim(); });
+    var malos = envios.filter(function(e){ return !String(e.cp||"").match(/^(\d{5}|\d{4}-\d{3})$/) || !String(e.direccion||"").trim() || !String(e.destinatario||"").trim(); });
     if(malos.length) return confirm(malos.length + " envío(s) tienen datos sin completar (en naranja). ¿Descargar igualmente?");
     return true;
   }
